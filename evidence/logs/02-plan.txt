@@ -1,0 +1,8 @@
+FilePilot | Stage 2 | 2026-12-20 | PowerShell document checks
+Passed | UTF-8, balanced fences, table widths, whitespace and selected privacy patterns in 7 files.
+Passed | 32 local Markdown links resolve within the workspace.
+Passed | Original Stage 2 prompt matches supplied guide after newline normalization.
+Passed | Verification matrix matches all 16 Stage 1 acceptance IDs in order.
+Passed | 16 distinct desktop IPC method names in the allowlist.
+Passed | Two Mermaid blocks have expected directions, edge form and labeled nodes. No rendering performed.
+Exit code 0
