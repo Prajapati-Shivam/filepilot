@@ -1,0 +1,15 @@
+# FilePilot evidence
+
+Each entry links one stage to the decisions, artifacts and checks available when it closed. A written acceptance criterion describes a future test. Only an observed run can establish its result.
+
+| Stage | Record | Supporting material |
+| --- | --- | --- |
+| 01 · Understand | [Stage record](01-understand.md) | [Requirements and fixture](../docs/01-understand.md) · [Working rules](../AGENTS.md) |
+
+## How to add a stage
+
+1. At the start, capture the original prompt and actual model and reasoning effort. Ask for missing settings. Record unknowns explicitly and keep the guide's suggested selection separate. Include reasons for the choice and any changes.
+2. In `evidence/NN-stage.md`, record date, objective, prompt, tools actually used, key alternatives and decisions, changed paths, failures and remedies, outstanding risks and the proposed commit. Link the relevant requirements by ID.
+3. Record commands, exit status, environment, measured results and limitations. Use **Passed** for observed success, **Failed** for an observed failure, **Skipped** for an inapplicable check and **Not run** for anything unverified. Never infer a successful launch from a build or a successful undo from a move.
+4. Save short sanitized logs under `evidence/logs/` and genuine cropped screenshots under `evidence/screenshots/`, prefixed by stage number. Include the prompt, selector and final summary when available. Use only synthetic files for product examples. Omit personal names, private absolute paths, unrelated windows, credentials, file contents and private logs. Record any missing captures explicitly.
+5. Review status, unstaged changes and new files. Stage only intended paths, check the staged diff and commit locally. Verify the resulting hash with `git rev-parse --short HEAD`. Add that hash to later evidence or the final summary once it exists. Keep binary releases out of Git.

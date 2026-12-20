@@ -1,0 +1,8 @@
+FilePilot | Stage 1 | 2026-12-20 | Windows PowerShell
+Documentation checks | Parsed acceptance IDs and synthetic manifest rows in docs/01-understand.md
+Passed | AC-01 through AC-16 each occur exactly once in the criteria tables.
+Passed | Manifest arithmetic | 13 files, 11 direct, 9 inventoried, 43 inventoried bytes.
+Passed | Manifest arithmetic | 7 ready, 1 conflict, 3 skipped, 6 selected, 30 selected bytes, 5 direct after proposed moves.
+Passed | Manifest comparison | One identical four-byte pair by character and byte count.
+This calculation reads the requirements only. No fixture was created, hashed or moved.
+Exit code 0
