@@ -5,7 +5,8 @@ Each entry links one stage to the decisions, artifacts and checks available when
 | Stage | Record | Supporting material |
 | --- | --- | --- |
 | 01 · Understand | [Stage record](01-understand.md) · `6aedf72` | [Requirements and fixture](../docs/01-understand.md) · [Working rules](../AGENTS.md) |
-| 02 · Plan | [Stage record](02-plan.md) | [Architecture](../docs/02-architecture.md) · [IPC](../docs/ipc-contracts.md) · [File safety](../docs/file-operation-safety.md) · [Build gates](../docs/implementation-plan.md) |
+| 02 · Plan | [Stage record](02-plan.md) · `fbd0394` | [Architecture](../docs/02-architecture.md) · [IPC](../docs/ipc-contracts.md) · [File safety](../docs/file-operation-safety.md) · [Build gates](../docs/implementation-plan.md) |
+| 03 · Build | [Stage record](03-build.md) | [Source workflow](../README.md) · [Synthetic preview](screenshots/03-build-preview.png) · [Check log](logs/03-build.txt) |
 
 ## How to add a stage
 

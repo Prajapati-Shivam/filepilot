@@ -1,0 +1,25 @@
+FilePilot | Stage 3 | 2026-12-20 | Windows x64 10.0.22631.0
+Node 24.11.1 | Electron 41.10.7
+
+npm.cmd run native | exit 0
+npm.cmd run typecheck | exit 0
+npm.cmd run lint | exit 0
+npm.cmd test | exit 0
+Test Files  2 passed (2)
+     Tests  4 passed (4)
+npm.cmd run build | exit 0
+vite v7.3.8 building client environment for production...
+✓ 1837 modules transformed.
+✓ built in 13.34s
+
+node scripts/probe.mjs | exit 0
+PASS: case-insensitive collision preserved both files
+PASS: exclusive move preserved the source digest
+PASS: exclusive undo restored the original digest and path
+
+node scripts/smoke.mjs | exit 0
+PASS: Electron shell loaded with isolated preload and rejected malformed review
+PASS: synthetic inventory 13 files, nine inventoried, 43 bytes, one exact duplicate pair
+PASS: dry run left fixture unchanged; skipped collision; six selected
+PASS: six approved moves preserved all 13 file hashes and collision content
+PASS: restart loaded history and undo restored all original file paths and hashes

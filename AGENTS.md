@@ -19,8 +19,8 @@ FilePilot is a Windows-first, offline Electron organizer for one user-selected l
 
 ## Checks and evidence
 
-Stage 1 has no package manifest or application test commands. For documentation, inspect new files, check relative links and review `git status --short`, `git diff` and `git diff --check`. After staging explicit paths, review `git diff --cached` and `git diff --cached --check`.
+Install the locked dependencies with `npm ci`. On Windows x64, compile the helper with `npm run native`. Use `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. Use `npm run smoke` for the Electron synthetic fixture journey and `node scripts/probe.mjs` for the native move and undo checks. Record failures, skips and untested platforms. For file operations compare synthetic paths, counts and hashes before and after each action.
 
-When scripts exist, update this section with the actual installation, lint, typecheck, unit/integration, desktop smoke and build commands from the repository. Run applicable checks and record failures, skips and untested platforms. For file operations compare the synthetic paths, counts and content hashes before and after each action.
+Inspect new files, verify relative links and review `git status --short`, `git diff` and `git diff --check`. After staging explicit paths, review `git diff --cached` and `git diff --cached --check`.
 
 Follow [the evidence protocol](evidence/README.md). Record observed results separately from expectations and include the original prompt, actual model and effort if known, decisions, limitations and sanitized artifacts. Never commit credentials, private paths, personal files, raw private logs, application data or generated binaries. Commit only reviewed stage files with a descriptive message. Verify the commit ID and remaining working tree, then stop.
