@@ -1,0 +1,98 @@
+FilePilot Stage 6 | 2026-12-21 | product commit 9b23797
+Windows x64, Node 24.11.1, Electron 45.8.2, synthetic NTFS fixtures
+Selected output. Command labels and exit codes included. Absolute paths and traces omitted.
+
+> npm.cmd view electron dist-tags.latest
+45.8.2
+Exit 0
+> npm.cmd install --save-dev --save-exact electron@45.8.2 --no-fund --no-audit
+changed 1 package in 3s
+Exit 0
+> node node_modules/electron/install.js
+Exit 0
+> npm.cmd audit --package-lock-only --ignore-scripts --audit-level=high
+esbuild  0.27.3 - 0.28.0
+1 low severity vulnerability
+Exit 0
+
+Intermediate failures (selected messages)
+> node scripts/test-desktop.mjs
+locator.waitFor: Timeout 7500ms exceeded.
+Exit 1
+> node scripts/smoke.mjs (Playwright diagnostics enabled, stalled test processes closed)
+Error: net::ERR_BLOCKED_BY_CLIENT
+Exit 1
+> npm.cmd run lint
+  7:35  error  'resolve' is defined but never used  @typescript-eslint/no-unused-vars
+Exit 1
+> node scripts/test-desktop.mjs (initial navigation check)
+FAIL: sandboxed preload, denied location permission and blocked new window — locator.waitFor: Timeout 7500ms exceeded.
+FAIL: placeholder, canceled picker and rejected application-storage selection — locator.click: Timeout 7500ms exceeded.
+Exit 1
+
+Final sequential validation
+> $env:FILEPILOT_NATIVE_TESTS='1'
+> npm.cmd run native
+Exit 0
+> npm.cmd run lint
+Exit 0
+> npm.cmd run typecheck
+Exit 0
+> npm.cmd test -- --reporter=verbose
+ ✓ tests/journal.test.ts > legacy history is preserved and a rollback to an older complete prefix is detected 72ms
+ ✓ tests/journal.test.ts > one synced selection ahead of its checkpoint replays without authorizing undo or recovery 51ms
+ ✓ tests/journal.test.ts > an interrupted intent survives restart and a torn append blocks writes 45ms
+ ✓ tests/04-faults.test.ts > scan cancellation aborts a waiting adapter and returns an incomplete snapshot 40ms
+ ✓ tests/04-faults.test.ts > restart reconciles a rename when its result append runs out of space 632ms
+ ✓ tests/04-faults.test.ts > canceling after the first rename preserves the unstarted row 123ms
+ ✓ tests/04-faults.test.ts > recovery preserves both endpoints and keeps ambiguous work pending 58ms
+ ✓ tests/04-faults.test.ts > recovery rechecks exclusions even after inspection, reverse=false 69ms
+ ✓ tests/04-faults.test.ts > recovery rechecks exclusions even after inspection, reverse=true 37ms
+ ✓ tests/04-faults.test.ts > unsupported recovery entries never reach the adapter 35ms
+ ✓ tests/04-faults.test.ts > a failed refusal append stops later rows without touching either source 70ms
+ ✓ tests/04-faults.test.ts > cancellation while syncing selection records every row without a file intent 200ms
+ ✓ tests/04-faults.test.ts > missing active history blocks writes and restart 67ms
+ ✓ tests/04-faults.test.ts > replaced active history blocks writes and restart 79ms
+ ✓ tests/04-faults.test.ts > shortened active history blocks writes and restart 65ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > a reparse-point temporary parent is rejected before creating demo content 1077ms
+ ✓ tests/04-faults.test.ts > missing checkpoint active history blocks writes and restart 86ms
+ ✓ tests/04-faults.test.ts > loss between intent and result blocks success and later rows 81ms
+QA: 10,001-entry scan took 1914 ms after fixture setup
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > restart keeps a stale preflight refusal beside a verified move in the same batch 5767ms
+ ↓ tests/04-windows.test.ts > Windows NTFS fixture > replaced source symbolic link is not moved or read as a duplicate 787ms [File symlink privilege unavailable]
+ Test Files  5 passed (5)
+      Tests  49 passed | 1 skipped (50)
+   Duration  36.42s (transform 765ms, setup 0ms, import 2.38s, tests 38.09s, environment 2ms)
+Exit 0
+> node scripts/probe.mjs
+PASS: case-insensitive collision preserved both files
+PASS: exclusive move preserved the source digest
+PASS: exclusive undo restored the original digest and path
+Exit 0
+> npm.cmd run smoke
+✓ 1837 modules transformed.
+✓ built in 6.46s
+PASS: Electron shell loaded with isolated preload and rejected malformed review
+PASS: synthetic inventory 13 files, nine inventoried, 43 bytes, one exact duplicate pair
+PASS: dry run left fixture unchanged; skipped collision; six selected
+PASS: six approved moves preserved all 13 file hashes and collision content
+PASS: canceling undo cleared the plan and preserved all moved paths and digests
+PASS: restart loaded history and undo restored all original file paths and hashes
+Exit 0
+> node scripts/test-desktop.mjs
+PASS: sandboxed preload, denied location permission and blocked new window
+PASS: placeholder, canceled picker and rejected application-storage selection
+PASS: generating a second demo preserves all first-demo paths and digests
+PASS: scan sends progress, exposes filters, and loads the duplicate view offline
+PASS: canceled review uses a Cancel default and preserves every path and digest
+PASS: canceling review removes the expired apply action
+PASS: rules save, keyboard focus is visible, and dark styling fits the minimum window width
+PASS: the main window cancels renderer navigation away from the entry page
+PASS: restart restores rule, exclusion and dark theme
+PASS: invalid minimum bytes shows a validation error and preserves saved settings
+PASS: missing active history displays a persistent warning and leaves demo files untouched
+PASS: future schema settings prevent personal access and preserve storage
+PASS: malformed settings prevent personal access and preserve storage
+PASS: unreadable settings prevent personal access and preserve storage
+Desktop checks: 14 passed, 0 failed, 0 skipped
+Exit 0

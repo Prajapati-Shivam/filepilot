@@ -1,6 +1,25 @@
 # Stage 6 — FilePilot release review
 
-**Hold release at `c13b97d`.** Six high-priority findings need a decision before product changes. The most serious risk is a successful move whose history cannot be replayed. None of the checks demonstrated an overwrite or loss of file contents.
+**Stage 6 decision.** The user approved R1–R6 after the read-only review at `61b5664`. All six fixes have regression coverage. This review does not authorize a release. R7–R11 remain open, including storage coverage and packaged validation.
+
+## Approved changes and verification
+
+| Finding | Change and observed behavior |
+| --- | --- |
+| R1 | [History storage](../src/main/history-store.ts) binds a checkpoint to the file identity, length and digest of the recorded prefix. Existing files reopen without creation. A missing, replaced or truncated active journal blocked new work. A missing checkpoint on versioned history also stopped writes. [Migration tests](../tests/journal.test.ts) retained legacy events and detected rollback to an earlier complete prefix. |
+| R2 | [Main-process gating](../src/main/index.ts) blocks personal-folder commands while settings are unreadable, malformed or newer than supported. The [desktop test](../scripts/test-desktop.mjs) checked eight IPC calls in each case, disabled selection and preserved storage. A new demo uses independent settings. |
+| R3 | [Recovery](../src/main/workspace.ts) checks the current exclusion list and supported category before inspecting either endpoint, including at acknowledgment. [Fault tests](../tests/04-faults.test.ts) observed zero adapter calls after adding an exclusion for both directions. The operation stayed pending. |
+| R4 | The [Windows helper](../native/Windows.cs) verifies the local Temp tree and holds directory handles while creating fresh files exclusively. A [junction test](../tests/04-windows.test.ts) found no inventory changes. The [restart test](../scripts/smoke.mjs) confirmed that reselecting the demo retains its label. |
+| R5 | The [journal](../src/main/journal.ts) persists the selection before work. Cancellation before and between moves survived replay. A row without a file intent shows as interrupted if the terminal outcome could not be written. Only real intents enter recovery. |
+| R6 | Electron is pinned to 45.8.2. The app serves allowlisted local assets directly and retains its network restrictions. Tests confirmed isolation, denied navigation, location permission and window creation, plus the complete move and restart undo flow. The audit still reports one low-severity esbuild advisory. |
+
+The [post-fix log](../evidence/logs/06-validation.txt) and [settings warning](../evidence/screenshots/06-settings-paused.png) document the results. See the [stage record](../evidence/06-review.md) for intermediate failures.
+
+**Remaining limits.** A checkpoint detects loss relative to surviving state. Losing both files together can look like a first run. A valid legacy journal has no earlier checkpoint to compare during migration. The single writer can recover one complete event ahead of the checkpoint. Torn or inconsistent records remain blocked. This mechanism cannot authenticate changes by a privileged writer or make the filesystem operation and journal atomic. There is no automatic repair. The demo rejects custom temporary trees outside the verified per-user location.
+
+## Original review at `c13b97d`
+
+The original decision was to hold release. The findings below describe the pre-fix code and preserve the rationale for each change. The highest impact was a successful move whose history could not be replayed. None of the checks demonstrated an overwrite or loss of file contents.
 
 I traced the main process, preload, renderer, Windows helper, tests and [safety contract](file-operation-safety.md). Line numbers refer to the reviewed commit. The [review log](../evidence/logs/06-review.txt) records actual results. The [in-memory probe](../evidence/logs/06-review-probe.txt) ran the TypeScript application logic with simulated storage, dialogs and helper calls. Its observations establish application decisions only. [Stage 5](../evidence/05-debug.md) supplies the previous NTFS and Electron results.
 

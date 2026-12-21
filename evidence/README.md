@@ -9,7 +9,7 @@ Each entry links one stage to the decisions, artifacts and checks available when
 | 03 · Build | [Stage record](03-build.md) · `bcea785` | [Source workflow](../README.md) · [Synthetic preview](screenshots/03-build-preview.png) · [Check log](logs/03-build.txt) |
 | 04 · Test | [Stage record](04-test.md) · `ff9b338` | [Acceptance matrix](../docs/04-test-plan.md) · [Defects](../docs/defects.md) · [Check log](logs/04-test.txt) |
 | 05 · Debug | [Stage record](05-debug.md) · `832f547`, `e0ec4c3`, `5f0aa1b`, `c13b97d` | [Investigation](../docs/05-debugging-report.md) · [Before](logs/05-debug-before.txt) · [After](logs/05-debug-after.txt) |
-| 06 · Review | [Read-only findings](06-review.md) · Decisions pending | [Release review](../docs/06-code-review.md) · [Check log](logs/06-review.txt) · [Probe input](logs/06-review-probe.txt) |
+| 06 · Review | [Stage record](06-review.md) · `61b5664`, `9b23797` | [Release review](../docs/06-code-review.md) · [Before](logs/06-review.txt) · [After](logs/06-validation.txt) · [Settings warning](screenshots/06-settings-paused.png) |
 
 ## How to add a stage
 

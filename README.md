@@ -12,7 +12,7 @@ npm.cmd run native
 npm.cmd run dev
 ```
 
-The first command installs locked dependencies. The second builds the Windows filesystem helper locally. The third builds and opens the Electron app.
+The first command installs locked dependencies. The second builds the Windows filesystem helper locally. The third builds and opens the Electron app. Electron 45 can download its pinned binary on first use. To prepare an offline checkout, run `node node_modules/electron/install.js` while connected after installing dependencies.
 
 1. Select **Try demo** to create a disposable synthetic folder, or choose a supported local folder.
 2. Select **Scan folder**. Review categories, skipped entries and exact duplicates.
@@ -29,7 +29,11 @@ FilePilot targets direct files on verified case-insensitive, internally attached
 
 A rename and its history event are separate operations. Interrupted work is shown for inspection and may block further writes. Recovery preserves ambiguous files, and undo leaves empty folders in place. Duplicate matching covers the primary byte stream. External devices, network shares, recursive sorting and unverified filesystems are outside the supported scope. A plan covers at most 100 approved rows per batch. The app stops after inspecting 10,000 direct entries and disables planning for partial scans.
 
-This Build-stage version includes source execution and synthetic verification. Windows installer packaging, distributed binaries, systematic platform testing and scheduled reports belong to later stages.
+The demo requires the user's local Windows Temp directory or a verified child of it. FilePilot refuses redirected temporary storage outside that tree and reparse points. A reopened demo keeps its example rules and Demo label.
+
+If saved settings are invalid or unreadable, personal folders stay paused until valid preferences are restored and FilePilot restarts. Keep the original settings for recovery. If history is incomplete, preserve `history.jsonl` and `history.jsonl.checkpoint` together. FilePilot pauses moves and undo when it cannot verify the journal. Manually replacing just one file can break continuity. Avoid opening updated history in older versions.
+
+The [Stage 6 review](docs/06-code-review.md) records the remaining limits. Windows packaging and scheduled reports belong to later stages.
 
 ## Checks
 
