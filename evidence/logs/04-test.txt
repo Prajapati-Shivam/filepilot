@@ -1,0 +1,59 @@
+FilePilot | Stage 4 | 2026-12-21 | Windows x64 10.0.22631.0
+Node v24.11.1 | Electron 41.10.7 | Vitest 4.1.12 | Vite 7.3.8
+Excerpted command results. Private paths and raw stacks omitted.
+
+npm.cmd run native | exit 0
+npm.cmd run lint | exit 0
+npm.cmd run typecheck | exit 0
+npm.cmd run build | exit 0
+✓ 1837 modules transformed.
+✓ built in 11.30s
+Rollup reported non-blocking Zod annotation warnings.
+
+FILEPILOT_NATIVE_TESTS=1 npm.cmd test -- --reporter=verbose | exit 1
+Test Files  2 failed | 3 passed (5)
+     Tests  2 failed | 32 passed | 1 skipped (35)
+  Duration  45.94s
+QA: 10,001-entry scan took 1390 ms after fixture setup
+PASS: empty scans succeed and a vanished root is an error
+PASS: rejects a volume root and skips hidden, system, temporary, nested and reparse entries
+PASS: caps enumeration at 10,000 entries and disables incomplete preview
+PASS: maps empty and large duplicate content, ignoring equal-size different bytes
+PASS: a real file lock blocks hashing and prevents a planned move
+PASS: a late case collision, changed source and missing source preserve remaining content
+PASS: replaced destination junction cannot write to its external fixture sentinel
+SKIP: replaced source symbolic link is not moved or read as a duplicate [File symlink privilege unavailable]
+PASS: undo skips occupied original, changed destination and missing moved file individually
+PASS: ENOSPC before intent stops the adapter before any mutation
+PASS: restart reconciles a rename when its result append runs out of space
+PASS: recovery preserves both endpoints and keeps ambiguous work pending
+FAIL FP-04-01: returns a validation error for non-numeric size input
+  SyntaxError: Cannot convert five to a BigInt
+  src/shared/contracts.ts:24:100
+FAIL FP-04-02: access denied before folder creation leaves a durable per-file outcome
+  Immediate outcome was WINDOWS_5. Fixture inventory comparison passed.
+  AssertionError: expected undefined to match object [{ name: 'first.txt', outcome: 'WINDOWS_5' }]
+  tests/04-faults.test.ts:198:39
+
+node scripts/probe.mjs | exit 0
+PASS: case-insensitive collision preserved both files
+PASS: exclusive move preserved the source digest
+PASS: exclusive undo restored the original digest and path
+
+node scripts/smoke.mjs | exit 0
+PASS: Electron shell loaded with isolated preload and rejected malformed review
+PASS: synthetic inventory 13 files, nine inventoried, 43 bytes, one exact duplicate pair
+PASS: dry run left fixture unchanged; skipped collision; six selected
+PASS: six approved moves preserved all 13 file hashes and collision content
+PASS: restart loaded history and undo restored all original file paths and hashes
+
+node scripts/test-desktop.mjs | exit 1
+PASS: placeholder, canceled picker and rejected application-storage selection
+PASS: generating a second demo preserves all first-demo paths and digests
+PASS: scan sends progress, exposes filters, and loads the duplicate view offline
+PASS: canceled review uses a Cancel default and preserves every path and digest
+FAIL FP-04-03: canceling review removes the expired apply action
+  Review moves remained enabled after cancellation. A second attempt returned an expired-preview error.
+PASS: rules save, keyboard focus is visible, and dark styling fits the minimum window width
+PASS: restart restores rule, exclusion and dark theme
+Desktop checks: 6 passed, 1 failed, 0 skipped
