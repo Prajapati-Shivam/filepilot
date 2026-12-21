@@ -1,5 +1,9 @@
 {
-  "name": "filepilot", "version": "0.1.0", "private": true, "type": "module",
+  "name": "filepilot",
+  "description": "An offline Windows folder organizer with previews and verified undo.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
   "main": "dist/main.cjs",
   "scripts": {
     "native": "node scripts/native.mjs",
@@ -8,12 +12,29 @@
     "lint": "eslint src scripts tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "smoke": "npm run build && node scripts/smoke.mjs"
+    "smoke": "npm run build && node scripts/smoke.mjs",
+    "package:win": "npm run native && npm run build && electron-builder --win portable --x64 --publish never"
   },
-  "dependencies": { "react": "^19.2.0", "react-dom": "^19.2.0", "zod": "^4.1.0", "lucide-react": "^0.577.0" },
+  "dependencies": {
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.0"
+  },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.0", "tailwindcss": "^4.1.0", "@types/node": "^24.0.0", "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0", "electron": "45.8.2", "esbuild": "^0.27.0", "eslint": "^9.0.0",
-    "typescript-eslint": "^8.0.0", "typescript": "^5.9.0", "vite": "^7.2.0", "vitest": "^4.0.0", "playwright": "^1.58.0"
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.27.0",
+    "eslint": "^9.0.0",
+    "playwright": "^1.58.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vite": "^7.2.0",
+    "vitest": "^4.0.0"
   }
 }

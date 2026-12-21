@@ -1,18 +1,23 @@
 import { _electron as electron } from 'playwright';
-import binary from 'electron';
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, sep, resolve } from 'node:path';
 
-const temp = resolve(tmpdir());
+const installed = process.argv[2] ? resolve(process.argv[2]) : undefined;
+const binary = installed ?? (await import('electron')).default;
+const temp = realpathSync(tmpdir());
+const checkout = realpathSync(process.cwd()).toUpperCase();
+assert.ok(!(temp.toUpperCase() + sep).startsWith(checkout + sep), 'Temporary storage overlaps the checkout');
 const isolated = mkdtempSync(join(temp, 'FilePilot-smoke-'));
-const cleanup = new Set([isolated]);
+const scratch = join(isolated, 'fixtures');
+mkdirSync(scratch);
 async function start() {
   const app = await electron.launch({
-    executablePath: binary, args: ['.', '--user-data-dir=' + join(isolated, 'electron')],
-    env: { ...process.env, LOCALAPPDATA: isolated },
+    executablePath: binary, args: [...(installed ? [] : ['.']), '--user-data-dir=' + join(isolated, 'electron')],
+    env: { ...process.env, LOCALAPPDATA: isolated, TEMP: scratch, TMP: scratch },
+    timeout: 45000,
   });
   await app.evaluate(({ dialog }) => {
     // Test driver controls confirmation. The production IPC and native helper still run.
@@ -42,8 +47,7 @@ try {
   await page.getByRole('button', { name: 'Scan folder' }).and(page.locator(':enabled')).waitFor();
   const demoName = await page.locator('.scope span').innerText();
   assert.match(demoName, /^FilePilot-demo-[a-zA-Z0-9]+$/);
-  const demo = join(temp, demoName);
-  cleanup.add(demo);
+  const demo = join(scratch, demoName);
   const before = inventory(demo);
   assert.equal(Object.keys(before).length, 13);
   await page.getByRole('button', { name: 'Scan folder' }).click();
@@ -107,9 +111,18 @@ try {
   await page.getByText('6 of 6 file operations verified.').waitFor({ timeout: 25000 });
   assert.deepEqual(inventory(demo), before);
   console.log('PASS: restart loaded history and undo restored all original file paths and hashes');
+  const state = join(isolated, 'FilePilot');
+  assert.ok(existsSync(join(state, 'history.jsonl')));
+  assert.ok(existsSync(join(state, 'history.jsonl.checkpoint')));
+  if (installed) {
+    assert.equal(await app.evaluate(({ app }) => app.isPackaged), true);
+    assert.equal(basename(await app.evaluate(({ app }) => app.getAppPath())), 'app.asar');
+    assert.ok(!existsSync(join(dirname(installed), 'history.jsonl')));
+    console.log('PASS: packaged runtime and isolated local application history');
+  }
 } finally {
   if (app) await app.close();
-  for (const folder of cleanup) {
-    if (dirname(folder) === temp && /^(FilePilot-demo-|FilePilot-smoke-)/.test(folder.slice(temp.length + 1))) rmSync(folder, { recursive: true, force: true });
-  }
+  if (dirname(isolated) !== temp || !/^FilePilot-smoke-[a-zA-Z0-9]+$/.test(basename(isolated)) ||
+      realpathSync(isolated) !== isolated || lstatSync(isolated).isSymbolicLink()) throw Error('Unverified fixture cleanup');
+  rmSync(isolated, { recursive: true, maxRetries: 3 });
 }

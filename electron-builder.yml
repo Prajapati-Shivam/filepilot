@@ -1,0 +1,24 @@
+appId: com.filepilot.desktop
+productName: FilePilot
+asar: true
+npmRebuild: false
+directories:
+  output: release
+files:
+  - dist/main.cjs
+  - dist/preload.cjs
+  - dist/renderer/**
+  - '!**/node_modules/**'
+extraResources:
+  - from: build-native/FilePilot.Windows.exe
+    to: native/FilePilot.Windows.exe
+win:
+  icon: assets/filepilot.svg
+  signExecutable: false
+  requestedExecutionLevel: asInvoker
+  target:
+    - target: portable
+      arch: [x64]
+artifactName: 'FilePilot-${version}-win-${arch}-portable.${ext}'
+portable:
+  requestExecutionLevel: user
