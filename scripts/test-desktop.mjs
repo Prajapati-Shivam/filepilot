@@ -127,16 +127,21 @@ try {
   });
   await check('canceling review removes the expired apply action', async () => {
     const disabled = await button('Review moves').isDisabled();
+    if (process.env.FILEPILOT_QA_CANCEL_SCREENSHOT) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: process.env.FILEPILOT_QA_CANCEL_SCREENSHOT });
+    }
     if (!disabled) {
-      if (process.env.FILEPILOT_QA_CANCEL_SCREENSHOT) {
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.screenshot({ path: process.env.FILEPILOT_QA_CANCEL_SCREENSHOT });
-      }
       await button('Review moves').click();
       await page.getByRole('alert').getByText('This preview expired. Build a fresh preview.').waitFor();
       assert.deepEqual(fingerprints(second), before);
     }
     assert.ok(disabled, 'Review moves remained enabled after cancellation. A second attempt returned an expired-preview error.');
+    await page.getByText('No active preview', { exact: true }).waitFor();
+    await button('Build preview').click();
+    await page.getByText('7 ready · 7 selected (up to 100)').waitFor();
+    assert.equal(await button('Review moves').isEnabled(), true);
+    assert.deepEqual(fingerprints(second), before);
   });
 
   await check('rules save, keyboard focus is visible, and dark styling fits the minimum window width', async () => {

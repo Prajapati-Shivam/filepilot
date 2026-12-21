@@ -87,6 +87,21 @@ try {
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.locator('summary').first().click();
   await page.getByRole('button', { name: 'Preview undo' }).click();
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  });
+  await page.getByRole('button', { name: 'Review undo' }).click();
+  await page.getByRole('alert').getByText('No changes. Confirmation canceled.').waitFor();
+  await page.getByText('No active preview', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Review undo' }).count(), 0);
+  assert.deepEqual(inventory(demo), after);
+  console.log('PASS: canceling undo cleared the plan and preserved all moved paths and digests');
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+  });
+  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.locator('summary').first().click();
+  await page.getByRole('button', { name: 'Preview undo' }).click();
   await page.getByRole('button', { name: 'Review undo' }).click();
   await page.getByText('6 of 6 file operations verified.').waitFor({ timeout: 25000 });
   assert.deepEqual(inventory(demo), before);

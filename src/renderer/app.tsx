@@ -76,8 +76,12 @@ function App() {
   function apply() {
     if (!plan) return;
     void run(plan.reverse ? 'Restoring files' : 'Moving files', async () => {
-      const result = await api.review(plan.id, selection);
-      setOutcomes(result); setPlan(undefined); setScan(undefined);
+      const result = await api.review(plan.id, selection).finally(() => {
+        // A submitted move or undo preview is single-use, including canceled confirmations.
+        setPlan(undefined);
+        setSelection([]);
+      });
+      setOutcomes(result); setScan(undefined);
       setTab('History'); setHistory(await api.history());
       setNotice(result.filter(row => row.outcome === 'Moved').length + ' of ' + result.length + ' file operations verified.');
     });
