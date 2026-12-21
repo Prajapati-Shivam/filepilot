@@ -40,6 +40,8 @@ function App() {
   const [filter, setFilter] = useState<Category | 'All' | 'Skipped'>('All');
   const [settings, setSettings] = useState<Options>({ theme: 'system', rules: [], exclusions: [] });
   const [revision, setRevision] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+  const [historyHealthy, setHistoryHealthy] = useState(true);
   const [page, setPage] = useState(0);
 
   async function run(label: string, work: () => Promise<void>) {
@@ -49,16 +51,23 @@ function App() {
   }
   useEffect(() => {
     const stop = api.onProgress(setProgress);
-    api.getSettings().then(({ value, revision }) => { setSettings(value); setRevision(revision); }).catch(() => setError('Could not load settings.'));
+    api.getSettings().then(saved => {
+      setSettings(saved.value); setRevision(saved.revision);
+      setUnavailable(saved.unavailable); setHistoryHealthy(saved.historyHealthy);
+    }).catch(() => setUnavailable(true));
     return stop;
   }, []);
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; }, [settings.theme]);
 
+  async function loadHistory() {
+    const result = await api.history();
+    setHistory(result.batches); setHistoryHealthy(result.healthy);
+  }
   function switchTab(next: Tab) {
     setTab(next); setPage(0);
-    if (next === 'History') void run('Loading history', async () => setHistory(await api.history()));
+    if (next === 'History') void run('Loading history', loadHistory);
   }
-  function adopt(label: string, isDemo: boolean) {
+  function adopt({ label, demo: isDemo }: { label: string; demo: boolean }) {
     setFolder(label); setDemo(isDemo); setScan(undefined); setPlan(undefined); setOutcomes([]); setObservations(undefined); setTab('Overview');
   }
   function scanFolder() {
@@ -82,7 +91,7 @@ function App() {
         setSelection([]);
       });
       setOutcomes(result); setScan(undefined);
-      setTab('History'); setHistory(await api.history());
+      setTab('History'); await loadHistory();
       setNotice(result.filter(row => row.outcome === 'Moved').length + ' of ' + result.length + ' file operations verified.');
     });
   }
@@ -111,10 +120,10 @@ function App() {
     </aside>
     <main>
       <header className="top"><div className="scope"><FolderOpen size={16} /> <span>{folder || 'No folder selected'}</span>{demo && <small>Demo</small>}</div>
-        <div className="actions"><button disabled={!!busy} onClick={() => void run('Creating demo', async () => adopt(await api.createDemo(), true))}>Try demo</button>
-          <button className="primary" disabled={!!busy} onClick={() => void run('Choosing folder', async () => {
-            const label = await api.chooseRoot();
-            if (label) adopt(label, false);
+        <div className="actions"><button disabled={!!busy} onClick={() => void run('Creating demo', async () => adopt(await api.createDemo()))}>Try demo</button>
+          <button className="primary" disabled={!!busy || unavailable} onClick={() => void run('Choosing folder', async () => {
+            const selected = await api.chooseRoot();
+            if (selected) adopt(selected);
           })}><FolderOpen size={16} />Choose folder</button></div></header>
       <section className="content">
         <div className="heading"><div><h1>{tab === 'Overview' ? 'Folder overview' : tab}</h1>
@@ -124,6 +133,8 @@ function App() {
           {(tab === 'Overview' || tab === 'Files') && <button className="primary" disabled={!folder || !!busy} onClick={scanFolder}><ScanLine size={16} />Scan folder</button>}</div>
         {busy && <div className="banner" role="status"><span>{progress?.phase ?? busy}{progress?.total ? ' · ' + progress.count + ' / ' + progress.total : ''}</span>
           {['Scanning folder', 'Building preview', 'Moving files', 'Restoring files'].includes(busy) && <button onClick={() => void api.cancelJob()}>Cancel</button>}</div>}
+        {unavailable && <div className="banner error" role="alert">Personal folders are paused. Restore valid saved settings and restart FilePilot. Your settings were preserved.</div>}
+        {!historyHealthy && <div className="banner error" role="alert">History is incomplete. Moves and undo are paused. Preserve existing files and history for recovery.</div>}
         {error && <div className="banner error" role="alert"><CircleAlert size={17} />{error}</div>}
         {notice && <div className="banner" role="status"><Check size={17} />{notice}</div>}
         {tab === 'Overview' && <>
@@ -158,7 +169,7 @@ function App() {
         {tab === 'Preview' && <section className="panel">
           <div className="panel-head"><div><h2>{plan?.reverse ? 'Undo plan' : 'Organization plan'}</h2><p>{plan ? ready + ' ready · ' + selection.length + ' selected (up to 100)' : 'Generate a dry run from a complete scan.'}</p></div>
             <div className="actions"><button disabled={!scan?.complete || !!busy} onClick={() => void run('Building preview', async () => loadPlan(await api.makePlan()))}>Build preview</button>
-              <button className="primary" disabled={!selection.length || !plan || !!busy} onClick={apply}>{plan?.reverse ? 'Review undo' : 'Review moves'}<ArrowRight size={15} /></button></div></div>
+              <button className="primary" disabled={!historyHealthy || !selection.length || !plan || !!busy} onClick={apply}>{plan?.reverse ? 'Review undo' : 'Review moves'}<ArrowRight size={15} /></button></div></div>
           {plan ? <><table><thead><tr><th>Pick</th><th>Source</th><th>Destination</th><th>Status</th></tr></thead>
             <tbody>{plan.rows.slice(page * 100, page * 100 + 100).map(row => <tr key={row.id}>
               <td><input type="checkbox" aria-label={'Select ' + row.name} checked={selection.includes(row.id)}
@@ -189,11 +200,11 @@ function App() {
             {observations?.batch === batch.id && observations.rows.length > 0 && <div className="outcomes">
               {observations.rows.map(row => <p key={row.id}>{row.name} · {row.outcome}</p>)}
               <button disabled={!!busy} onClick={() => void run('Recording recovery review', async () => {
-                await api.acknowledge(batch.id); setHistory(await api.history()); setObservations(undefined);
+                await api.acknowledge(batch.id); await loadHistory(); setObservations(undefined);
               })}>Acknowledge observed state</button></div>}
           </details>) : <Empty icon={<History />} title="No file operations yet" text="Confirmed moves and undo results will appear here." />}
         </section>}
-        {tab === 'Settings' && <Settings value={settings} setValue={setSettings} busy={!!busy} demo={demo}
+        {tab === 'Settings' && <Settings value={settings} setValue={setSettings} busy={!!busy || unavailable} demo={demo}
           save={() => void run('Saving settings', async () => {
             const cleaned = { ...settings, exclusions: settings.exclusions.map(p => p.trim()).filter(Boolean) };
             setRevision(await api.saveSettings(revision, cleaned));

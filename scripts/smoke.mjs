@@ -1,4 +1,5 @@
 import { _electron as electron } from 'playwright';
+import binary from 'electron';
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -8,7 +9,6 @@ import { dirname, join, resolve } from 'node:path';
 const temp = resolve(tmpdir());
 const isolated = mkdtempSync(join(temp, 'FilePilot-smoke-'));
 const cleanup = new Set([isolated]);
-const binary = resolve('node_modules/electron/dist/electron.exe');
 async function start() {
   const app = await electron.launch({
     executablePath: binary, args: ['.', '--user-data-dir=' + join(isolated, 'electron')],
@@ -84,6 +84,7 @@ try {
   }, demo);
   await page.getByRole('button', { name: 'Choose folder' }).click();
   await page.getByRole('button', { name: 'Scan folder' }).and(page.locator(':enabled')).waitFor();
+  await page.locator('.scope').getByText('Demo', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.locator('summary').first().click();
   await page.getByRole('button', { name: 'Preview undo' }).click();

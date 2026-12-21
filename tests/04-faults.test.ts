@@ -1,4 +1,4 @@
-import { open, mkdir, rename, writeFile } from 'node:fs/promises';
+import { open, mkdir, rename, writeFile, readFile, truncate } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Workspace } from '../src/main/workspace';
@@ -134,14 +134,15 @@ test('restart reconciles a rename when its result append runs out of space', asy
   restarted.reset(workspace.root);
   const batch = restarted.history()[0];
   expect(batch).toMatchObject({ pending: true, undoable: false });
+  expect(batch.outcomes.map(r => r.outcome)).toEqual(['Needs inspection', 'Interrupted before file operation']);
   adapter.mockImplementation(async (action) => {
     if (action === 'original') return { occupied: false };
     if (action === 'probe') return { occupied: true, parent: 'Documents' };
     if (action === 'hash') return fp('first.txt');
     throw Error('Unexpected adapter mutation');
   });
-  expect(await restarted.inspect(batch.id)).toMatchObject([{ name: 'first.txt', outcome: 'Matching file at the child location.' }]);
-  await restarted.acknowledge(batch.id);
+  expect(await restarted.inspect(batch.id, settings)).toMatchObject([{ name: 'first.txt', outcome: 'Matching file at the child location.' }]);
+  await restarted.acknowledge(batch.id, settings);
   expect(restarted.history()[0]).toMatchObject({ pending: false, undoable: false });
   expect(await inventory(data.root)).toEqual(expected);
 });
@@ -157,6 +158,10 @@ test('canceling after the first rename preserves the unstarted row', async () =>
   });
   const outcomes = await workspace.apply(preview.id, preview.rows.map(row => row.id));
   expect(outcomes.map(row => row.outcome)).toEqual(['Moved', 'Canceled']);
+  const replay = new Journal(historyPath);
+  await replay.load();
+  expect(replay.list()[0].outcomes.map(r => r.outcome)).toEqual(['Moved', 'Canceled']);
+  expect(replay.intents()).toHaveLength(1);
   const expected: Record<string, string> = { ...before, 'Documents/first.txt': before['first.txt'] };
   delete expected['first.txt'];
   expect(await inventory(data.root)).toEqual(expected);
@@ -173,11 +178,34 @@ test('recovery preserves both endpoints and keeps ambiguous work pending', async
   const restarted = new Workspace(replay, () => {});
   restarted.reset(workspace.root);
   adapter.mockResolvedValueOnce({ occupied: true }).mockResolvedValueOnce({ occupied: true, parent: 'Documents' });
-  expect(await restarted.inspect('batch')).toMatchObject([{ outcome: 'Unresolved. Keep all existing files.' }]);
+  expect(await restarted.inspect('batch', settings)).toMatchObject([{ outcome: 'Unresolved. Keep all existing files.' }]);
   adapter.mockResolvedValueOnce({ occupied: true }).mockResolvedValueOnce({ occupied: true, parent: 'Documents' });
-  await restarted.acknowledge('batch');
+  await restarted.acknowledge('batch', settings);
   expect(restarted.history()[0]).toMatchObject({ pending: true, undoable: false });
   expect(await inventory(data.root)).toEqual(before);
+});
+
+test.each([false, true])('recovery rechecks exclusions even after inspection, reverse=%s', async reverse => {
+  const before = await inventory(data.root);
+  await journal.append({ type: 'intent', op: 'pending', batch: 'batch', root: 'selected', reverse,
+    leaf: 'first.txt', child: 'Documents', parent: 'Documents', before: fp('first.txt'), when: 'now' });
+  adapter.mockResolvedValueOnce({ occupied: true }).mockResolvedValueOnce({ occupied: false, parent: 'Documents' });
+  expect((await workspace.inspect('batch', settings))[0].outcome).toMatch(/^Matching/);
+  adapter.mockClear();
+  const excluded = { ...settings, exclusions: ['FIRST.*'] };
+  await workspace.acknowledge('batch', excluded);
+  expect((await workspace.inspect('batch', excluded))[0].outcome).toContain('Excluded');
+  expect(adapter).not.toHaveBeenCalled();
+  expect(journal.pending('selected')).toHaveLength(1);
+  expect(await inventory(data.root)).toEqual(before);
+});
+
+test('unsupported recovery entries never reach the adapter', async () => {
+  await journal.append({ type: 'intent', op: 'unknown', batch: 'batch', root: 'selected', reverse: false,
+    leaf: 'unknown.zzz', child: 'Documents', parent: 'Documents', before: fp('unknown.zzz'), when: 'now' });
+  await workspace.acknowledge('batch', settings);
+  expect(adapter).not.toHaveBeenCalled();
+  expect(journal.pending('selected')).toHaveLength(1);
 });
 
 test('access denied before folder creation leaves a durable per-file outcome', async () => {
@@ -211,8 +239,10 @@ test('a failed refusal append stops later rows without touching either source', 
     throw Error('Unexpected adapter mutation');
   });
   const preview = await workspace.preview(settings);
-  adapter.mockRejectedValueOnce(Error('WINDOWS_5'));
-  fileOpen.mockRejectedValueOnce(diskFull());
+  adapter.mockImplementationOnce(async () => {
+    fileOpen.mockRejectedValueOnce(diskFull());
+    throw Error('WINDOWS_5');
+  });
   const outcomes = await workspace.apply(preview.id, preview.rows.map(row => row.id));
   expect(outcomes.map(row => row.outcome)).toEqual([
     'History could not be saved. File operations are paused.', 'Stopped for recovery',
@@ -220,4 +250,54 @@ test('a failed refusal append stops later rows without touching either source', 
   expect(journal.healthy).toBe(false);
   expect(await inventory(data.root)).toEqual(before);
   expect(adapter.mock.calls.filter(([action]) => ['create', 'move', 'undo'].includes(action))).toEqual([]);
+});
+
+test('cancellation while syncing selection records every row without a file intent', async () => {
+  const before = await inventory(data.root);
+  const preview = await plan();
+  const running = workspace.apply(preview.id, preview.rows.map(row => row.id));
+  workspace.cancel?.abort();
+  await running;
+  const replay = new Journal(historyPath);
+  await replay.load();
+  expect(replay.list()[0].outcomes.map(r => r.outcome)).toEqual(['Canceled', 'Canceled']);
+  expect(replay.intents()).toEqual([]);
+  expect(await inventory(data.root)).toEqual(before);
+});
+
+test.each(['missing', 'replaced', 'shortened', 'missing checkpoint'])('%s active history blocks writes and restart', async fault => {
+  const before = await inventory(data.root);
+  await journal.append({ type: 'skipped', batch: 'previous', op: 'previous', root: 'selected',
+    when: 'now', leaf: 'old.txt', reverse: false, reason: 'Canceled' });
+  const preview = await plan();
+  const marker = historyPath + '.checkpoint';
+  if (fault === 'missing checkpoint') await rename(marker, marker + '.old');
+  else if (fault === 'shortened') await truncate(historyPath, 0);
+  else {
+    await rename(historyPath, historyPath + '.old');
+    if (fault === 'replaced') await writeFile(historyPath, await readFile(historyPath + '.old'));
+  }
+  const outcomes = await workspace.apply(preview.id, preview.rows.map(row => row.id));
+  expect(outcomes[0].outcome).toContain('paused');
+  expect(journal.healthy).toBe(false);
+  expect(adapter.mock.calls.some(([action]) => ['create', 'move', 'undo'].includes(action))).toBe(false);
+  const replay = new Journal(historyPath);
+  await replay.load();
+  expect(replay.healthy).toBe(false);
+  if (fault === 'missing') await expect(readFile(historyPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await inventory(data.root)).toEqual(before);
+});
+
+test('loss between intent and result blocks success and later rows', async () => {
+  const before = await inventory(data.root);
+  const preview = await plan();
+  adapter.mockImplementationOnce(async action => {
+    expect(action).toBe('move');
+    await rename(historyPath, historyPath + '.old');
+    return { file: fp('first.txt') };
+  });
+  const result = await workspace.apply(preview.id, preview.rows.map(row => row.id));
+  expect(result.map(r => r.outcome)).toEqual(['Needs inspection', 'Stopped for recovery']);
+  expect(journal.healthy).toBe(false);
+  expect(await inventory(data.root)).toEqual(before);
 });

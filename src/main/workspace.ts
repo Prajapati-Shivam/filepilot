@@ -139,7 +139,8 @@ export class Workspace {
     const root = this.grant();
     const plan = this.plan;
     if (!plan || plan.id !== id || performance.now() - plan.started > 600000) throw Error('This preview expired. Build a fresh preview.');
-    if (!this.journal.healthy || this.journal.pending(root.id).length) throw Error('Inspect unresolved history before applying changes.');
+    if (!this.journal.healthy) throw Error('History is incomplete. File operations are paused.');
+    if (this.journal.pending(root.id).length) throw Error('Inspect unresolved history before applying changes.');
     if (new Set(ids).size !== ids.length) throw Error('Repeated selection.');
     const ready = plan.rows.filter(r => ids.includes(r.id) && r.status === 'ready');
     if (ready.length !== ids.length) throw Error('Only ready rows from this preview may be applied.');
@@ -154,14 +155,30 @@ export class Workspace {
     const controller = new AbortController();
     this.cancel = controller;
     const outcomes: Outcome[] = [];
+    const rows = ready.map(row => ({ op: newId(), leaf: row.name }));
     try {
+      try {
+        await this.journal.append({ type: 'selection', batch, root: root.id, reverse: plan.reverse,
+          when: new Date().toISOString(), rows });
+      } catch (error) {
+        return ready.map((row, index) => ({ id: row.id, name: row.name,
+          outcome: index === 0 ? message(error) : 'Stopped for recovery' }));
+      }
       for (const [index, row] of ready.entries()) {
         this.tick(plan.reverse ? 'Restoring files' : 'Moving files', index, ready.length);
+        const op = rows[index].op;
         if (controller.signal.aborted || !this.journal.healthy || this.journal.pending(root.id).length) {
-          outcomes.push({ id: row.id, name: row.name, outcome: controller.signal.aborted ? 'Canceled' : 'Stopped for recovery' });
+          let outcome = controller.signal.aborted ? 'Canceled' : 'Stopped for recovery';
+          if (this.journal.healthy) {
+            try {
+              await this.journal.append({ type: 'skipped', batch, op, root: root.id, leaf: row.name,
+                when: new Date().toISOString(), reverse: plan.reverse, reason: outcome });
+            } catch (error) { outcome = message(error); }
+          }
+          outcomes.push({ id: row.id, name: row.name, outcome });
           continue;
         }
-        const intent: Intent = { type: 'intent', batch, op: newId(), when: new Date().toISOString(), root: root.id,
+        const intent: Intent = { type: 'intent', batch, op, when: new Date().toISOString(), root: root.id,
           before: row.before, leaf: row.name, child: row.child, parent: row.parent, reverse: plan.reverse, original: row.original };
         let phase: 'check' | 'directory' | 'move' = 'check';
         try {
@@ -239,10 +256,12 @@ export class Workspace {
     if (!rows.length) throw Error('No eligible recorded moves in this folder.');
     return this.remember(rows, true);
   }
-  async inspect(batch: string) {
+  async inspect(batch: string, settings: Options) {
     const root = this.grant();
     const entries = this.journal.pending(root.id).filter(i => i.batch === batch);
     const observations = await Promise.all(entries.map(async i => {
+      const blocked = exclusion(i.leaf, settings) ?? (category(i.leaf) === 'Other' ? 'Unsupported extension' : undefined);
+      if (blocked) return { id: i.op, name: i.leaf, outcome: blocked + '. Inspection remains pending.' };
       let outcome = 'Unresolved. Keep all existing files.';
       try {
         const original = await nativeOn<{occupied: boolean}>('original', root, ['', i.leaf]);
@@ -258,8 +277,8 @@ export class Workspace {
     }));
     return observations;
   }
-  async acknowledge(batch: string) {
-    const observations = await this.inspect(batch);
+  async acknowledge(batch: string, settings: Options) {
+    const observations = await this.inspect(batch, settings);
     for (const row of observations) {
       if (row.outcome.startsWith('Matching file at ') || row.outcome === 'No folder was observed.' ||
           row.outcome === 'Folder exists. FilePilot preserved it.') {

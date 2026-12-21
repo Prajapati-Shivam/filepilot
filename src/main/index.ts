@@ -1,9 +1,8 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, protocol, session } from 'electron';
 import { mkdir, open, readFile, realpath, rename, lstat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
 import { commands, options, type Api, type Options } from '../shared/contracts';
 import { native } from './windows';
 import { Journal } from './journal';
@@ -28,7 +27,8 @@ let stateWritable = false;
 const settingsFile = join(state, 'settings.json');
 const effective = () => workspace.root?.demo ? { ...demoOptions, theme: value.theme } : value;
 
-async function select(path: string, demo: boolean) {
+async function select(path: string, createdId?: string) {
+  const demo = createdId !== undefined;
   const input = resolve(path);
   if (!/^[A-Z]:\\/i.test(path) || input.toUpperCase() !== path.toUpperCase()) throw Error('Choose a direct local path.');
   if (isWithin(state, input) || isWithin(input, state)) throw Error('That folder overlaps application storage.');
@@ -53,13 +53,14 @@ async function select(path: string, demo: boolean) {
       throw Error('Choose a folder outside system, profile and application storage.');
   }
   const { id } = await native<{ id: string }>('root', input);
-  if (previousDemo && id !== previousDemo) throw Error('That demo folder has changed.');
+  if ((previousDemo && id !== previousDemo) || (demo && id !== createdId)) throw Error('That demo folder has changed.');
   if (demo && stateWritable) {
     const file = await open(demoRecord, 'wx', 0o600);
     try { await file.writeFile(id); await file.sync(); } finally { await file.close(); }
   }
-  workspace.reset({ path: input, id, demo: demo || !!previousDemo });
-  return basename(input);
+  const isDemo = demo || !!previousDemo;
+  workspace.reset({ path: input, id, demo: isDemo });
+  return { label: basename(input), demo: isDemo };
 }
 async function initializeStorage() {
   const parent = dirname(state);
@@ -101,14 +102,17 @@ const api: Omit<Api, 'onProgress'> = {
     const epoch = sessionEpoch;
     const picked = await dialog.showOpenDialog(window, { title: 'Choose a local folder', properties: ['openDirectory'] });
     ensureSession(epoch);
-    return picked.canceled || !picked.filePaths[0] ? null : select(picked.filePaths[0], false);
+    return picked.canceled || !picked.filePaths[0] ? null : select(picked.filePaths[0]);
   },
   async createDemo() {
     const epoch = sessionEpoch;
     if (!(await confirm('Create synthetic demo files?', 'FilePilot will create a fresh folder in temporary storage.', 'Create demo')))
       throw Error('Demo canceled.');
     ensureSession(epoch);
-    return select(await createDemo(), true);
+    if (isWithin(state, resolve(tmpdir()))) throw Error('Temporary storage overlaps application storage.');
+    const created = await createDemo();
+    ensureSession(epoch);
+    return select(created.path, created.id);
   },
   startScan: () => workspace.scan(effective()),
   makePlan: () => workspace.preview(effective()),
@@ -132,14 +136,14 @@ const api: Omit<Api, 'onProgress'> = {
     }
     return workspace.apply(id, ids);
   },
-  async history() { return workspace.history(); },
-  inspect: batch => workspace.inspect(batch),
+  async history() { return { batches: workspace.history(), healthy: workspace.journal.healthy }; },
+  inspect: batch => workspace.inspect(batch, effective()),
   async acknowledge(batch) {
     if (!(await confirm('Record this recovery review?', 'Existing files will be preserved.', 'Record review'))) return;
-    await workspace.acknowledge(batch);
+    await workspace.acknowledge(batch, effective());
   },
   undoPlan: batch => workspace.reverse(batch, effective()),
-  async getSettings() { return { revision, value }; },
+  async getSettings() { return { revision, value, unavailable: badSettings, historyHealthy: workspace.journal.healthy }; },
   async saveSettings(expected, settings) {
     if (expected !== revision) throw Error('Settings changed. Reopen Settings.');
     return save(settings);
@@ -156,6 +160,10 @@ function register() {
         return { error: 'Invalid request.' };
       const parsed = schema.safeParse(args);
       if (!parsed.success) return { error: 'Invalid selection or settings. Check the input and try again.' };
+      // An unreadable exclusion list must never be replaced by implicit personal-folder defaults.
+      if (badSettings && !['getSettings', 'history', 'cancelJob', 'createDemo'].includes(name) &&
+          (!workspace.root?.demo || name === 'chooseRoot' || name === 'saveSettings'))
+        return { error: 'Saved settings are unavailable. Restore valid settings and restart FilePilot.' };
       const concurrent = name === 'cancelJob';
       if (occupied && !concurrent) return { error: 'FilePilot is already working. Wait or cancel.' };
       if (!concurrent) occupied = true;
@@ -190,16 +198,21 @@ else {
       if (window && !window.isDestroyed()) window.webContents.send('filepilot:v1:progress', progress);
     });
     const assets = await import('node:fs/promises').then(fs => fs.readdir(join(__dirname, 'renderer', 'assets')));
-    const allowed = new Set(['/index.html', ...assets.map(asset => '/assets/' + asset)]);
+    const allowed = new Map([['/index.html', 'text/html']]);
+    for (const asset of assets) {
+      if (asset.endsWith('.js')) allowed.set('/assets/' + asset, 'text/javascript');
+      if (asset.endsWith('.css')) allowed.set('/assets/' + asset, 'text/css');
+    }
     protocol.handle('filepilot', async request => {
       const url = new URL(request.url);
-      if (url.host !== 'app' || !allowed.has(url.pathname) || url.search || url.hash || request.method !== 'GET')
+      const mime = allowed.get(url.pathname);
+      if (url.host !== 'app' || !mime || url.search || url.hash || request.method !== 'GET')
         return new Response('Unavailable', { status: 404 });
-      const result = await net.fetch(pathToFileURL(join(__dirname, 'renderer', url.pathname.slice(1))).href);
-      const headers = new Headers(result.headers);
-      headers.set('Content-Security-Policy', csp);
-      headers.set('X-Content-Type-Options', 'nosniff');
-      return new Response(result.body, { status: result.status, headers });
+      // The session rejects file: requests. Read only exact bundled asset names.
+      const body = await readFile(join(__dirname, 'renderer', url.pathname.slice(1)));
+      return new Response(body, { headers: {
+        'Content-Type': mime + '; charset=utf-8', 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff',
+      } });
     });
     session.defaultSession.webRequest.onBeforeRequest(({ url }, callback) => callback({ cancel: !url.startsWith(origin + '/') }));
     session.defaultSession.setPermissionRequestHandler((_web, _permission, callback) => callback(false));

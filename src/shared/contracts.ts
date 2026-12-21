@@ -50,17 +50,17 @@ export const commands = {
   saveSettings: z.tuple([z.number().int().nonnegative(), options]),
 };
 export type Api = {
-  chooseRoot(): Promise<string | null>;
-  createDemo(): Promise<string>;
+  chooseRoot(): Promise<{ label: string; demo: boolean } | null>;
+  createDemo(): Promise<{ label: string; demo: boolean }>;
   startScan(): Promise<Snapshot>;
   makePlan(): Promise<PlanView>;
   cancelJob(): Promise<void>;
   review(id: string, rows: string[]): Promise<Outcome[]>;
-  history(): Promise<Batch[]>;
+  history(): Promise<{ batches: Batch[]; healthy: boolean }>;
   inspect(id: string): Promise<Outcome[]>;
   acknowledge(id: string): Promise<void>;
   undoPlan(id: string): Promise<PlanView>;
-  getSettings(): Promise<{ revision: number; value: Options }>;
+  getSettings(): Promise<{ revision: number; value: Options; unavailable: boolean; historyHealthy: boolean }>;
   saveSettings(revision: number, value: Options): Promise<number>;
   onProgress(callback: (progress: Progress) => void): () => void;
 };

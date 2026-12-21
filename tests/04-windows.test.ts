@@ -71,6 +71,14 @@ describe.skipIf(!enabled)('Windows NTFS fixture', () => {
   });
   afterEach(async () => { await data?.close(); });
 
+  test('a reparse-point temporary parent is rejected before creating demo content', async () => {
+    const redirected = join(data.base, 'redirected');
+    await symlink(data.root, redirected, 'junction');
+    const before = await inventory(data.base);
+    await expect(native('demo', redirected, ['FilePilot-demo-' + 'a'.repeat(32)])).rejects.toThrow();
+    expect(await inventory(data.base)).toEqual(before);
+  });
+
   test('empty scans succeed and a vanished root is an error', async () => {
     expect(await workspace.scan(settings)).toMatchObject({ complete: true, rows: [], skipped: [] });
     await rename(data.root, join(data.base, 'retired'));

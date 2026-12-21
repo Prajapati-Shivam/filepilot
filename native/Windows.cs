@@ -231,8 +231,49 @@ static class WindowsFiles {
             }
         } finally { Marshal.FreeHGlobal(memory); }
     }
+    static void DemoFile(SafeFileHandle parent, string name, string text) {
+        // FILE_CREATE is exclusive. The fixture never opens an existing leaf for writing.
+        using (var file = Relative(parent, name, 0x40000000u | Attributes, 0, false, true)) {
+            Check(Stat(file), false);
+            using (var stream = new FileStream(file, FileAccess.Write)) {
+                byte[] bytes = Encoding.ASCII.GetBytes(text);
+                stream.Write(bytes, 0, bytes.Length);
+            }
+        }
+    }
+    static void CreateDemo(string path, string name) {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var temp = Path.Combine(local, "Temp");
+        if (String.IsNullOrEmpty(local) ||
+            !(String.Equals(path, temp, StringComparison.OrdinalIgnoreCase) ||
+              path.StartsWith(temp + "\\", StringComparison.OrdinalIgnoreCase)) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(name, @"^FilePilot-demo-[a-f0-9]{32}$"))
+            throw new InvalidOperationException("UNVERIFIED_TEMP");
+        // Root checks the volume, resolves each component without following links and
+        // holds the chain without delete sharing until the entire fixture is complete.
+        var parent = Root(path);
+        using (var folder = Child(parent, name, true))
+        using (var docs = Child(folder, "Documents", true))
+        using (var nested = Child(folder, "Nested", true)) {
+            DemoFile(folder, "alpha.pdf", "AAAA");
+            DemoFile(folder, "copy.PDF", "AAAA");
+            DemoFile(folder, "photo.png", "BBBB");
+            DemoFile(folder, "clip.mp4", "CCCCCCCC");
+            DemoFile(folder, "song.mp3", "DDD");
+            DemoFile(folder, "bundle.zip", "EEEEEE");
+            DemoFile(folder, "setup.exe", "FFFFFFF");
+            DemoFile(folder, "notes.txt", "GGGGG");
+            DemoFile(folder, "mystery.zzz", "HH");
+            DemoFile(folder, "private.txt", "III");
+            DemoFile(folder, "partial.crdownload", "JJ");
+            DemoFile(docs, "ALPHA.PDF", "K");
+            DemoFile(nested, "untouched.txt", "L");
+            Reply(new { id = Stat(folder).Id });
+        }
+    }
     static void Run(string[] args) {
         string action = args[0], path = args[1];
+        if (action == "demo") { CreateDemo(path, args[2]); return; }
         var root = Root(path);
         var identity = Stat(root).Id;
         if (action == "root") { Reply(new { id = identity }); return; }

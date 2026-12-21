@@ -1,9 +1,10 @@
 import { _electron as electron } from 'playwright';
+import executable from 'electron';
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 
 const temp = realpathSync(tmpdir());
 const repository = realpathSync(process.cwd());
@@ -12,7 +13,6 @@ assert.equal(temp.toLowerCase().startsWith(repository.toLowerCase() + sep), fals
 const isolated = mkdtempSync(join(temp, 'FilePilot-QA-desktop-'));
 const scratch = join(isolated, 'fixtures');
 mkdirSync(scratch);
-const executable = resolve('node_modules/electron/dist/electron.exe');
 let app;
 let page;
 let failures = 0;
@@ -66,6 +66,18 @@ async function demo() {
 
 try {
   await start();
+  await check('sandboxed preload, denied location permission and blocked new window', async () => {
+    assert.equal(await app.evaluate(() => process.versions.electron),
+      JSON.parse(readFileSync('package.json', 'utf8')).devDependencies.electron);
+    const result = await page.evaluate(async () => ({
+      node: typeof window.require, raw: typeof window.filepilot.invoke,
+      popup: window.open('filepilot://app/index.html') === null,
+      location: await new Promise(resolve => navigator.geolocation.getCurrentPosition(
+        () => resolve('allowed'), e => resolve(e.code), { timeout: 3000 })),
+    }));
+    assert.deepEqual(result, { node: 'undefined', raw: 'undefined', popup: true, location: 1 });
+    assert.equal(app.windows().length, 1);
+  });
   const requests = [];
   page.on('request', request => { if (/^https?:/i.test(request.url())) requests.push(request.url()); });
   await check('placeholder, canceled picker and rejected application-storage selection', async () => {
@@ -174,6 +186,20 @@ try {
     if (process.env.FILEPILOT_QA_SCREENSHOT) await page.screenshot({ path: process.env.FILEPILOT_QA_SCREENSHOT });
   });
 
+  await check('the main window cancels renderer navigation away from the entry page', async () => {
+    // Inspect the cancellation event directly. A rejected navigation has no load event.
+    await app.evaluate(({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents;
+      globalThis.qaNavigation = new Promise(resolve => {
+        contents.once('will-navigate', event => resolve(event.defaultPrevented));
+        setTimeout(() => resolve(false), 3000);
+      });
+    });
+    await page.evaluate(() => { window.location.href = 'filepilot://app/blocked.html'; });
+    assert.equal(await app.evaluate(() => globalThis.qaNavigation), true);
+    assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL()),
+      'filepilot://app/index.html');
+  });
   await app.close();
   app = undefined;
   await start();
@@ -193,6 +219,47 @@ try {
     await page.getByRole('alert').getByText('Invalid selection or settings. Check the input and try again.').waitFor();
     assert.deepEqual(await page.evaluate(() => window.filepilot.getSettings()), saved);
   });
+  const settingsFile = join(isolated, 'FilePilot', 'settings.json');
+  await app.close();
+  app = undefined;
+  const journalPath = join(isolated, 'FilePilot', 'history.jsonl');
+  renameSync(journalPath, journalPath + '.preserved');
+  await start();
+  await check('missing active history displays a persistent warning and leaves demo files untouched', async () => {
+    await page.getByRole('alert').filter({ hasText: 'History is incomplete' }).waitFor();
+    assert.equal((await page.evaluate(() => window.filepilot.history())).healthy, false);
+    assert.deepEqual(fingerprints(second), before);
+  });
+  await app.close();
+  app = undefined;
+  renameSync(journalPath + '.preserved', journalPath);
+  for (const [kind, content] of [['future schema', '{"schema":99}'], ['malformed', '{'], ['unreadable', null]]) {
+    if (app) await app.close();
+    app = undefined;
+    if (content === null) {
+      renameSync(settingsFile, settingsFile + '.original');
+      mkdirSync(settingsFile);
+    } else writeFileSync(settingsFile, content);
+    await start();
+    await check(kind + ' settings prevent personal access and preserve storage', async () => {
+      await page.getByRole('alert').filter({ hasText: 'Personal folders are paused' }).waitFor();
+      assert.equal(await button('Choose folder').isDisabled(), true);
+      const rejected = await page.evaluate(async () => {
+        const api = window.filepilot;
+        const id = '5d3c7dcc-dc34-4263-915e-c4db08c45264';
+        const results = await Promise.allSettled([api.chooseRoot(), api.startScan(), api.makePlan(),
+          api.review(id, [id]), api.inspect(id), api.acknowledge(id), api.undoPlan(id),
+          api.saveSettings(0, { theme: 'system', rules: [], exclusions: [] })]);
+        return results.filter(r => r.status === 'rejected' && /settings are unavailable/.test(r.reason.message)).length;
+      });
+      assert.equal(rejected, 8);
+      if (content === null) assert.ok(lstatSync(settingsFile).isDirectory());
+      else assert.equal(readFileSync(settingsFile, 'utf8'), content);
+      assert.deepEqual(fingerprints(second), before);
+      if (kind === 'future schema' && process.env.FILEPILOT_QA_SETTINGS_SCREENSHOT)
+        await page.screenshot({ path: process.env.FILEPILOT_QA_SETTINGS_SCREENSHOT });
+    });
+  }
 } finally {
   if (app) await app.close();
   if (dirname(isolated) !== temp || !/^FilePilot-QA-desktop-[A-Za-z0-9]+$/.test(basename(isolated)) ||
