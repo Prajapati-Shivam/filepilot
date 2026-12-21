@@ -1,0 +1,42 @@
+FilePilot | Stage 6 read-only review | 2026-12-21 | Windows x64
+Selected terminal output, with command labels and exit codes. Local paths omitted.
+
+> git rev-parse --short HEAD (review baseline from git log -1 --oneline)
+c13b97d
+> git status --short
+?? FilePilot_Codex_Lifecycle_Prompts.md
+> git diff --check
+Exit 0
+
+> npm.cmd run lint
+> npm.cmd run typecheck
+> npm.cmd ls --depth=0
+> eslint src scripts tests
+> tsc --noEmit
+├── electron@41.10.7
+├── esbuild@0.27.7
+├── typescript@5.9.3
+├── vite@7.3.8
+├── vitest@4.1.12
+└── zod@4.6.7
+Exit 0 (stop on first failure)
+
+> npm.cmd audit --package-lock-only --ignore-scripts --audit-level=high
+electron  <=42.11.15
+Severity: high
+esbuild  0.27.3 - 0.28.0
+2 vulnerabilities (1 low, 1 high)
+Exit 1
+
+> PowerShell path and key pattern check of existing evidence Markdown and text
+Evidence text files: 12 | path and key-pattern lines: 0
+
+> Node stdin, reproduced from evidence/logs/06-review-probe.txt
+All application storage, dialog responses, helper operations and file contents were simulated.
+Future settings schema: rows 2 ready 2 mock moves 1 reported Moved
+Canceled batch: returned Moved,Canceled replayed Moved
+Missing prior journal on restart: healthy true batches 0
+Journal missing during session: first new sequence 3 reported Moved writer healthy true replay healthy false
+Recovery: current exclusion matches true adapter calls original,probe,hash observation Matching file at the root.
+Rejected demo: fixture file writes before first native root check 13 error returned true
+Exit 0 (observations printed, no assertions about safety)

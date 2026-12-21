@@ -1,0 +1,112 @@
+const ts = require('typescript'), fs = require('node:fs');
+const path = require('node:path'), noop = () => {};
+// Run with Node on Windows at c13b97d. Only source reads use the real filesystem.
+// All drive labels below are in-memory test inputs. No Electron window or native process runs.
+const fake = (...parts) => path.join('Q:' + path.sep, ...parts);
+const env = { LOCALAPPDATA: fake('State') };
+const missing = () => { throw Object.assign(Error('missing'), {code:'ENOENT'}) };
+const files = new Map(), calls = [], routes = {};
+let preferences = '{"schema":99}';
+const io = {
+  realpath: async p => p, mkdir: noop, readdir: async () => [],
+  lstat: async p => ({isDirectory:()=>true, isFile:()=>true, nlink:1}),
+  readFile: async p => p.endsWith('settings.json') ? preferences : files.get(p) ?? missing(),
+  open: async (p, mode) => {
+    if (mode !== 'a') throw Error('only append modeled');
+    return {writeFile: async data => files.set(p,(files.get(p) ?? '')+data), sync:noop, close:noop};
+  }
+};
+const frame = {url:'filepilot://app/index.html'};
+const contents = {mainFrame:frame, send:noop, on:noop, setWindowOpenHandler:noop};
+const electron = {
+  app:{requestSingleInstanceLock:()=>true, getPath:()=> fake('Profiles','Test'), on:noop, whenReady:async()=>{}},
+  ipcMain:{handle:(id,fn)=>routes[id]=fn},
+  dialog:{showOpenDialog:async()=>({filePaths:[fake('Fixture')]}),showMessageBox:async()=>({response:1})},
+  protocol:{registerSchemesAsPrivileged:noop, handle:noop},
+  session:{defaultSession:{webRequest:{onBeforeRequest:noop},setPermissionRequestHandler:noop,setPermissionCheckHandler:noop,on:noop}},
+  BrowserWindow:class {webContents=contents; isDestroyed(){return false} on(){} loadURL(){}}
+};
+function source(name, replacements={}) {
+  const input=fs.readFileSync('src/'+name+'.ts','utf8');
+  const js=ts.transpileModule(input,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+  const out={};
+  const link=id=>{
+    if (id==='node:fs/promises') return io;
+    if (Object.hasOwn(replacements,id)) return replacements[id];
+    if (id==='node:child_process') return {execFile:()=>{throw Error('unexpected helper')}};
+    if (['node:path','node:os','node:url','node:crypto','node:util','node:perf_hooks','zod'].includes(id)) return require(id);
+    throw Error('unmodeled module '+id);
+  };
+  Function('exports','require','__dirname','process',js)(out,link,fake('Synthetic','dist'),{env});
+  return out;
+}
+const contracts=source('shared/contracts');
+const analysis=source('main/analysis',{'../shared/contracts':contracts});
+const windows=source('main/windows');
+const {Journal}=source('main/journal');
+const fp={id:'id',bytes:'3',created:'1',modified:'1',flags:32,hash:'synthetic'};
+let cancelAfterMove;
+async function nativeOn(action, root, args) {
+  calls.push(action);
+  if(action==='scan')return {complete:true,rows:['a.txt','b.txt'].map(name=>({name,file:{...fp,id:name,hash:null}}))};
+  if(action==='probe')return {parent:'p',occupied:false};
+  if(action==='original')return {occupied:true};
+  if(action==='hash')return {...fp,id:args[1]};
+  if(action==='move'){cancelAfterMove?.();return {file:{...fp,id:args[1]}}}
+  throw Error(action);
+}
+const {Workspace}=source('main/workspace',{'./analysis':analysis,'./windows':{...windows,nativeOn}});
+let writes=0, atCheck;
+io.mkdtemp=async prefix=>prefix+'ABC123';
+io.writeFile=async()=>{writes++};
+const demo=source('main/demo',{'node:os':{tmpdir:()=>fake('Temp')}});
+const boot=()=>source('main/index',{electron,'../shared/contracts':contracts,'./journal':{Journal},'./workspace':{Workspace},
+  './windows':{native:async(action,p)=>{
+    if(p.includes('FilePilot-demo-')){atCheck=writes;throw Error('UNSUPPORTED_VOLUME')}
+    return {id:'synthetic'};
+  }},'./demo':demo});
+const invoke=async(name,...args)=>{
+  const reply=await routes['filepilot:v1:'+name]({sender:contents,senderFrame:frame},args);
+  if(reply.error)throw Error(reply.error);
+  return reply.data;
+};
+(async()=>{
+  boot();
+  await new Promise(resolve=>setImmediate(resolve));
+  await invoke('chooseRoot');
+  const scan=await invoke('startScan'), preview=await invoke('makePlan');
+  const result=await invoke('review',preview.id,[preview.rows[0].id]);
+  console.log('Future settings schema: rows',scan.rows.length,'ready',preview.rows.filter(r=>r.status==='ready').length,'mock moves',calls.filter(x=>x==='move').length,'reported',result[0].outcome);
+  const settings={theme:'system',rules:[],exclusions:[]};
+  const j=new Journal('batch'), w=new Workspace(j,noop);
+  w.reset({id:'root',path:'synthetic',demo:false});
+  await w.scan(settings);
+  const plan=await w.preview(settings);
+  cancelAfterMove=()=>w.cancel.abort();
+  const outcomes=await w.apply(plan.id,plan.rows.map(r=>r.id));
+  const replay=new Journal('batch');await replay.load();
+  console.log('Canceled batch: returned',outcomes.map(r=>r.outcome).join(','),'replayed',replay.list()[0].outcomes.map(r=>r.outcome).join(','));
+  files.delete('batch');
+  const empty=new Journal('batch');await empty.load();
+  console.log('Missing prior journal on restart: healthy',empty.healthy,'batches',empty.list().length);
+  cancelAfterMove=undefined;
+  await w.scan(settings);
+  const next=await w.preview(settings);
+  const nextResult=await w.apply(next.id,[next.rows[1].id]);
+  const reload=new Journal('batch');await reload.load();
+  console.log('Journal missing during session: first new sequence',JSON.parse(files.get('batch').split('\n')[0]).seq,'reported',nextResult[0].outcome,'writer healthy',j.healthy,'replay healthy',reload.healthy);
+  const pending=new Journal(path.join(env.LOCALAPPDATA,'FilePilot','history.jsonl'));
+  await pending.load();
+  const batch=require('node:crypto').randomUUID();
+  await pending.append({type:'intent',batch,op:'one',root:'synthetic',reverse:false,when:'now',leaf:'a.txt',child:'Documents',parent:'p',before:{...fp,id:'a.txt'}});
+  preferences=JSON.stringify({schema:1,revision:1,value:{...settings,exclusions:['a.txt']}});
+  boot();
+  await new Promise(resolve=>setImmediate(resolve));
+  await invoke('chooseRoot');
+  const excluded=(await invoke('getSettings')).value;
+  calls.length=0;
+  const observed=await invoke('inspect',batch);
+  console.log('Recovery: current exclusion matches',!!analysis.exclusion('a.txt',excluded),'adapter calls',calls.join(','),'observation',observed[0].outcome);
+  const rejected=await routes['filepilot:v1:createDemo']({sender:contents,senderFrame:frame},[]);
+  console.log('Rejected demo: fixture file writes before first native root check',atCheck,'error returned',!!rejected.error);
+})().catch(e=>{console.error(e);process.exitCode=1});
