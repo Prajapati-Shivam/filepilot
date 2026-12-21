@@ -1,6 +1,6 @@
 # Stage 4 — Test plan and results
 
-Use the original [acceptance criteria and fixture](01-understand.md) and the [file-operation safety design](file-operation-safety.md). This matrix records observed coverage at Build commit `bcea785`. Findings remain open in the [defect register](defects.md).
+Use the original [acceptance criteria and fixture](01-understand.md) and the [file-operation safety design](file-operation-safety.md). This matrix records observed coverage at Build commit `bcea785`. See the [defect register](defects.md) for current status and [Stage 5](05-debugging-report.md) for verification.
 
 ## Run the checks
 

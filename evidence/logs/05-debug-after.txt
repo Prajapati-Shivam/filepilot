@@ -1,0 +1,126 @@
+Stage 5 | Focused reruns after each fix and full validation through 5f0aa1b
+2026-12-21 | Windows x64 NTFS | synthetic fixtures only
+Selected terminal output. Commands and exit codes added. Paths and stack traces omitted.
+
+> npm.cmd test -- tests/04-faults.test.ts tests/journal.test.ts --reporter=verbose
+> npm.cmd run typecheck
+ ✓ tests/04-faults.test.ts > access denied before folder creation leaves a durable per-file outcome 22ms
+ ✓ tests/04-faults.test.ts > a failed refusal append stops later rows without touching either source 21ms
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+> tsc --noEmit
+Exit 0
+
+> $env:FILEPILOT_NATIVE_TESTS='1'
+> npm.cmd test -- tests/04-windows.test.ts -t 'restart keeps a stale' --reporter=verbose
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > restart keeps a stale preflight refusal beside a verified move in the same batch 3442ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+Exit 0
+
+> npm.cmd test -- tests/04-rules.test.ts tests/analysis.test.ts --reporter=verbose
+> npm.cmd run typecheck
+ ✓ tests/04-rules.test.ts > classification and rules > returns a validation error for non-numeric size input 1ms
+ ✓ tests/04-rules.test.ts > classification and rules > settings IPC accepts only canonical unsigned decimals in the signed 64-bit range 5ms
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+> tsc --noEmit
+Exit 0
+
+> npm.cmd run build
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1837 modules transformed.
+✓ built in 6.54s
+Exit 0
+
+> $env:FILEPILOT_QA_CANCEL_SCREENSHOT=Join-Path $PWD.Path 'evidence/screenshots/05-debug-after.png'
+> node scripts/test-desktop.mjs
+PASS: placeholder, canceled picker and rejected application-storage selection
+PASS: generating a second demo preserves all first-demo paths and digests
+PASS: scan sends progress, exposes filters, and loads the duplicate view offline
+PASS: canceled review uses a Cancel default and preserves every path and digest
+PASS: canceling review removes the expired apply action
+PASS: rules save, keyboard focus is visible, and dark styling fits the minimum window width
+PASS: restart restores rule, exclusion and dark theme
+PASS: invalid minimum bytes shows a validation error and preserves saved settings
+Desktop checks: 8 passed, 0 failed, 0 skipped
+Exit 0
+
+> node scripts/probe.mjs
+> node scripts/smoke.mjs
+PASS: case-insensitive collision preserved both files
+PASS: exclusive move preserved the source digest
+PASS: exclusive undo restored the original digest and path
+PASS: Electron shell loaded with isolated preload and rejected malformed review
+PASS: synthetic inventory 13 files, nine inventoried, 43 bytes, one exact duplicate pair
+PASS: dry run left fixture unchanged; skipped collision; six selected
+PASS: six approved moves preserved all 13 file hashes and collision content
+PASS: canceling undo cleared the plan and preserved all moved paths and digests
+PASS: restart loaded history and undo restored all original file paths and hashes
+Exit 0
+
+> $env:FILEPILOT_NATIVE_TESTS='1'
+> npm.cmd test -- --reporter=verbose
+ ✓ tests/04-rules.test.ts > classification and rules > classifies report.final.PDF as Documents 6ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies photo.JPEG as Images 1ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies film.mp4 as Videos 0ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies tune.wav as Audio 0ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies archive.tar.GZ as Archives 0ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies setup.msi as Installers 0ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies budget.pdf.backup as Other 0ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies LICENSE as Other 0ms
+ ✓ tests/04-rules.test.ts > classification and rules > classifies 資料.txt as Documents 2ms
+ ✓ tests/04-rules.test.ts > classification and rules > uses inclusive age and size boundaries and ignores future dates 2ms
+ ✓ tests/04-rules.test.ts > classification and rules > honors priority, disabled rules, literals and Unicode names 6ms
+ ✓ tests/04-rules.test.ts > classification and rules > rejects invalid paths, destination names, patterns, limits and malformed selections 45ms
+ ✓ tests/04-rules.test.ts > classification and rules > returns a validation error for non-numeric size input 2ms
+ ✓ tests/04-rules.test.ts > classification and rules > settings IPC accepts only canonical unsigned decimals in the signed 64-bit range 5ms
+ ✓ tests/04-faults.test.ts > scan permission denial reports an error and prevents preview 72ms
+ ✓ tests/04-faults.test.ts > scan cancellation aborts a waiting adapter and returns an incomplete snapshot 119ms
+ ✓ tests/04-faults.test.ts > a file that changes during hashing stays out of the duplicate group 147ms
+ ✓ tests/04-faults.test.ts > preview twice, duplicate selection and selection of an unknown row leave paths and content untouched 26ms
+ ✓ tests/04-faults.test.ts > ENOSPC before intent stops the adapter before any mutation 29ms
+ ✓ tests/04-faults.test.ts > restart reconciles a rename when its result append runs out of space 96ms
+ ✓ tests/04-faults.test.ts > canceling after the first rename preserves the unstarted row 118ms
+ ✓ tests/04-faults.test.ts > recovery preserves both endpoints and keeps ambiguous work pending 139ms
+ ✓ tests/04-faults.test.ts > access denied before folder creation leaves a durable per-file outcome 161ms
+ ✓ tests/04-faults.test.ts > a failed refusal append stops later rows without touching either source 16ms
+ ✓ tests/journal.test.ts > an interrupted intent survives restart and a torn append blocks writes 56ms
+ ✓ tests/analysis.test.ts > classifies supported files and leaves unknown extensions metadata-only 3ms
+ ✓ tests/analysis.test.ts > demo precedence and exclusions match the manifest 1ms
+ ✓ tests/analysis.test.ts > validates IPC selections and rule destination names 7ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > empty scans succeed and a vanished root is an error 655ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > rejects a volume root and skips hidden, system, temporary, nested and reparse entries 897ms
+QA: 10,001-entry scan took 1187 ms after fixture setup
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > caps enumeration at 10,000 entries and disables incomplete preview 6831ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > maps empty and large duplicate content, ignoring equal-size different bytes 2891ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > a real file lock blocks hashing and prevents a planned move 4310ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > a late case collision, changed source and missing source preserve remaining content 3901ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > restart keeps a stale preflight refusal beside a verified move in the same batch 2689ms
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > replaced destination junction cannot write to its external fixture sentinel 1145ms
+ ↓ tests/04-windows.test.ts > Windows NTFS fixture > replaced source symbolic link is not moved or read as a duplicate 929ms [File symlink privilege unavailable]
+ ✓ tests/04-windows.test.ts > Windows NTFS fixture > undo skips occupied original, changed destination and missing moved file individually 5662ms
+ Test Files  5 passed (5)
+      Tests  37 passed | 1 skipped (38)
+   Duration  33.75s (transform 1.35s, setup 0ms, import 3.33s, tests 32.94s, environment 2ms)
+Exit 0
+
+> npm.cmd run lint
+> npm.cmd run typecheck
+> eslint src scripts tests
+> tsc --noEmit
+Exit 0
+
+> npm.cmd run smoke
+in "node_modules/zod/v4/core/util.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+in "node_modules/zod/v4/core/regexes.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 1837 modules transformed.
+✓ built in 7.00s
+PASS: Electron shell loaded with isolated preload and rejected malformed review
+PASS: synthetic inventory 13 files, nine inventoried, 43 bytes, one exact duplicate pair
+PASS: dry run left fixture unchanged; skipped collision; six selected
+PASS: six approved moves preserved all 13 file hashes and collision content
+PASS: canceling undo cleared the plan and preserved all moved paths and digests
+PASS: restart loaded history and undo restored all original file paths and hashes
+Exit 0
