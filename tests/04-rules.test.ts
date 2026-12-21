@@ -50,4 +50,16 @@ describe('classification and rules', () => {
   test('returns a validation error for non-numeric size input', () => {
     expect(rule.safeParse({ ...settings.rules[1], condition: { kind: 'size', value: 'five' } }).success).toBe(false);
   });
+  test('settings IPC accepts only canonical unsigned decimals in the signed 64-bit range', () => {
+    function parseSize(value: string) {
+      const sizeRule = { ...settings.rules[1], condition: { kind: 'size', value } };
+      return commands.saveSettings.safeParse([0, { ...settings, rules: [sizeRule] }]);
+    }
+    for (const invalid of ['', ' ', 'five', '-1', '+2', '01', '1.5', '0x10', '1e4', '9223372036854775808']) {
+      expect(parseSize(invalid).success, invalid).toBe(false);
+    }
+    for (const valid of ['0', '1', '9007199254740993', '9223372036854775807']) {
+      expect(parseSize(valid).success, valid).toBe(true);
+    }
+  });
 });

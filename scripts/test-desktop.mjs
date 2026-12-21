@@ -180,6 +180,14 @@ try {
     assert.equal(await page.getByLabel('Destination', { exact: true }).inputValue(), 'Notes');
     assert.equal(await page.getByLabel('Excluded names, one pattern per line').inputValue(), 'ignore*');
   });
+  await check('invalid minimum bytes shows a validation error and preserves saved settings', async () => {
+    const saved = await page.evaluate(() => window.filepilot.getSettings());
+    await page.getByRole('combobox', { name: 'Match' }).selectOption('size');
+    await page.getByLabel('Value', { exact: true }).fill('five');
+    await button('Save settings').click();
+    await page.getByRole('alert').getByText('Invalid selection or settings. Check the input and try again.').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.filepilot.getSettings()), saved);
+  });
 } finally {
   if (app) await app.close();
   if (dirname(isolated) !== temp || !/^FilePilot-QA-desktop-[A-Za-z0-9]+$/.test(basename(isolated)) ||

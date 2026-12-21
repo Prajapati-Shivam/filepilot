@@ -14,6 +14,8 @@ const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 const folder = z.string().regex(/^[a-z\d][a-z\d _-]{0,63}$/i).refine(s => !s.endsWith(' ') && !reserved.test(s));
 const pattern = z.string().min(1).max(128).regex(/^[^\\/:<>"|\x00-\x1f]+$/u);
 const extension = z.string().regex(/^\.?[a-z\d]{1,16}$/i);
+const minimumBytes = z.string().refine(value =>
+  /^(0|[1-9]\d{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n);
 export const rule = z.object({
   name: z.string().trim().min(1).max(64),
   enabled: z.boolean(),
@@ -21,7 +23,7 @@ export const rule = z.object({
   condition: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('extension'), value: extension }).strict(),
     z.object({ kind: z.literal('pattern'), value: pattern }).strict(),
-    z.object({ kind: z.literal('size'), value: z.string().regex(/^(0|[1-9]\d{0,18})$/).refine(s => BigInt(s) <= 9223372036854775807n) }).strict(),
+    z.object({ kind: z.literal('size'), value: minimumBytes }).strict(),
     z.object({ kind: z.literal('age'), value: z.number().int().min(0).max(36500) }).strict(),
   ]),
 }).strict();
