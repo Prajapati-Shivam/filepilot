@@ -8,10 +8,13 @@ export type Intent = {
   before: Fingerprint; reverse: boolean; original?: string; when: string; directory?: boolean;
 };
 export type Result = { type: 'result'; op: string; outcome: string; after?: Fingerprint };
-type Entry = Intent | Result;
+type Skipped = Pick<Intent, 'batch' | 'op' | 'root' | 'leaf' | 'when' | 'reverse'> & {
+  type: 'skipped'; reason: string;
+};
+type Entry = Intent | Result | Skipped;
 const checksum = (payload: string) => createHash('sha256').update(payload).digest('hex');
 export class Journal {
-  readonly intents = new Map<string, Intent>();
+  readonly #operations = new Map<string, Intent | Skipped>();
   readonly results = new Map<string, Result>();
   healthy = true;
   #seq = 0;
@@ -33,13 +36,21 @@ export class Journal {
     }
   }
   #record(entry: Entry) {
-    if (entry.type === 'intent' && !this.intents.has(entry.op) && typeof entry.leaf === 'string' &&
-        typeof entry.child === 'string' && typeof entry.root === 'string' && entry.before) {
-      this.intents.set(entry.op, entry);
-    } else if (entry.type === 'result' && this.intents.has(entry.op) && !this.results.has(entry.op) &&
-        typeof entry.outcome === 'string') {
+    if (entry.type === 'result') {
+      if (this.#operations.get(entry.op)?.type !== 'intent' || this.results.has(entry.op) ||
+          typeof entry.outcome !== 'string') throw Error('Invalid journal result');
       this.results.set(entry.op, entry);
-    } else throw Error('Invalid journal transition');
+      return;
+    }
+    if (this.#operations.has(entry.op) || typeof entry.op !== 'string' || typeof entry.batch !== 'string' ||
+        typeof entry.leaf !== 'string' || typeof entry.root !== 'string' || typeof entry.when !== 'string' ||
+        typeof entry.reverse !== 'boolean') throw Error('Invalid journal operation');
+    if (entry.type === 'skipped') {
+      if (typeof entry.reason !== 'string' || !entry.reason || entry.reason === 'Moved') throw Error('Invalid skip reason');
+    } else if (entry.type !== 'intent' || typeof entry.child !== 'string' || !entry.before) {
+      throw Error('Invalid journal intent');
+    }
+    this.#operations.set(entry.op, entry);
   }
   async append(entry: Entry) {
     if (!this.healthy) throw Error('History is unavailable.');
@@ -57,22 +68,29 @@ export class Journal {
       throw Error('History could not be saved. File operations are paused.');
     }
   }
-  pending(root: string) { return [...this.intents.values()].filter(i => i.root === root && !this.results.has(i.op)); }
+  intents() {
+    return [...this.#operations.values()].filter((entry): entry is Intent => entry.type === 'intent');
+  }
+  pending(root: string) { return this.intents().filter(i => i.root === root && !this.results.has(i.op)); }
   reversed(op: string) {
-    return [...this.intents.values()].some(i => i.original === op &&
+    return this.intents().some(i => i.original === op &&
       (!this.results.has(i.op) || this.results.get(i.op)?.outcome === 'Moved'));
   }
   list() {
     const batches = new Map<string, { id: string; when: string; reverse: boolean; outcomes: Outcome[]; pending: boolean; undoable: boolean }>();
-    for (const entry of this.intents.values()) {
+    for (const entry of this.#operations.values()) {
       const batch = batches.get(entry.batch) ?? {
         id: entry.batch, when: entry.when, reverse: entry.reverse, outcomes: [], pending: false, undoable: false,
       };
+      batches.set(entry.batch, batch);
+      if (entry.type === 'skipped') {
+        batch.outcomes.push({ id: entry.op, name: entry.leaf, outcome: entry.reason });
+        continue;
+      }
       const result = this.results.get(entry.op);
       if (!result) batch.pending = true;
       if (!entry.directory || !result) batch.outcomes.push({ id: entry.op, name: entry.leaf, outcome: result?.outcome ?? 'Needs inspection' });
       if (!entry.reverse && result?.outcome === 'Moved' && !this.reversed(entry.op)) batch.undoable = true;
-      batches.set(entry.batch, batch);
     }
     return [...batches.values()].reverse();
   }

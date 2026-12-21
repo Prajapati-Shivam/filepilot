@@ -196,4 +196,28 @@ test('access denied before folder creation leaves a durable per-file outcome', a
   const restart = new Journal(historyPath);
   await restart.load();
   expect(restart.list()[0]?.outcomes).toMatchObject([{ name: 'first.txt', outcome: 'WINDOWS_5' }]);
+  expect(restart.list()).toMatchObject([{ pending: false, undoable: false }]);
+  expect(restart.pending('selected')).toEqual([]);
+  expect(restart.healthy).toBe(true);
+  expect(adapter.mock.calls.filter(([action]) => ['create', 'move', 'undo'].includes(action))).toEqual([]);
+});
+
+test('a failed refusal append stops later rows without touching either source', async () => {
+  const before = await inventory(data.root);
+  await workspace.scan(settings);
+  adapter.mockImplementation(async (action, _root, args) => {
+    if (action === 'probe') return { occupied: false, parent: '' };
+    if (action === 'hash') return fp(args![1]);
+    throw Error('Unexpected adapter mutation');
+  });
+  const preview = await workspace.preview(settings);
+  adapter.mockRejectedValueOnce(Error('WINDOWS_5'));
+  fileOpen.mockRejectedValueOnce(diskFull());
+  const outcomes = await workspace.apply(preview.id, preview.rows.map(row => row.id));
+  expect(outcomes.map(row => row.outcome)).toEqual([
+    'History could not be saved. File operations are paused.', 'Stopped for recovery',
+  ]);
+  expect(journal.healthy).toBe(false);
+  expect(await inventory(data.root)).toEqual(before);
+  expect(adapter.mock.calls.filter(([action]) => ['create', 'move', 'undo'].includes(action))).toEqual([]);
 });

@@ -168,6 +168,31 @@ describe.skipIf(!enabled)('Windows NTFS fixture', () => {
     expect(await inventory(data.root)).toEqual(expected);
   }, 20000);
 
+  test('restart keeps a stale preflight refusal beside a verified move in the same batch', async () => {
+    await writeFile(join(data.root, 'a.txt'), 'first');
+    await writeFile(join(data.root, 'b.txt'), 'second');
+    const plan = await preview();
+    await writeFile(join(data.root, 'a.txt'), 'later');
+    const before = await inventory(data.root);
+    const result = await workspace.apply(plan.id, plan.rows.map(row => row.id));
+    expect(result.map(row => row.outcome)).toEqual(['Source changed. Scan again.', 'Moved']);
+    const replay = new Journal(join(data.base, 'history.jsonl'));
+    await replay.load();
+    const [batch] = replay.list();
+    expect(batch.outcomes).toMatchObject([
+      { name: 'a.txt', outcome: 'Source changed. Scan again.' },
+      { name: 'b.txt', outcome: 'Moved' },
+    ]);
+    expect(batch.pending).toBe(false);
+    const restarted = new Workspace(replay, () => {});
+    restarted.reset(workspace.root);
+    const reverse = await restarted.reverse(batch.id, settings);
+    expect(reverse.rows.map(row => row.name)).toEqual(['b.txt']);
+    expect(await inventory(data.root)).toEqual({
+      'a.txt': before['a.txt'], Documents: 'directory', 'Documents/b.txt': before['b.txt'],
+    });
+  }, 20000);
+
   test('replaced destination junction cannot write to its external fixture sentinel', async () => {
     const child = join(data.root, 'Documents');
     const outside = join(data.base, 'outside');

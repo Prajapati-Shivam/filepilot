@@ -199,8 +199,14 @@ export class Workspace {
           await this.journal.append({ type: 'result', op: intent.op, outcome: 'Moved', after: result.file });
           outcomes.push({ id: row.id, name: row.name, outcome: 'Moved' });
         } catch (error) {
-          const reason = message(error);
-          if (phase === 'move' && this.journal.healthy && /^(COLLISION|STALE_\w+|WINDOWS_(2|3|5|32|33|80|183)|CHANGED_FILE)$/.test(reason)) {
+          let reason = message(error);
+          if (phase === 'check' && this.journal.healthy) {
+            // No move started. Persist the refusal in one record so replay cannot infer a pending rename.
+            try {
+              await this.journal.append({ type: 'skipped', batch, op: intent.op, root: root.id,
+                leaf: row.name, when: intent.when, reverse: plan.reverse, reason });
+            } catch (journalError) { reason = message(journalError); }
+          } else if (phase === 'move' && this.journal.healthy && /^(COLLISION|STALE_\w+|WINDOWS_(2|3|5|32|33|80|183)|CHANGED_FILE)$/.test(reason)) {
             try { await this.journal.append({ type: 'result', op: intent.op, outcome: reason }); }
             catch { /* Unresolved intent is shown in History. */ }
           }
@@ -213,7 +219,7 @@ export class Workspace {
   history(): Batch[] { return this.journal.list(); }
   async reverse(batch: string, settings: Options) {
     const root = this.grant();
-    const entries = [...this.journal.intents.values()].filter(i =>
+    const entries = this.journal.intents().filter(i =>
       i.batch === batch && i.root === root.id && !i.reverse && !i.directory && !this.journal.reversed(i.op));
     const rows: InternalRow[] = [];
     for (const intent of entries) {
