@@ -13,7 +13,8 @@ The objective was to prepare a runnable Windows release locally. The package ver
 | Packaged app and extracted ZIP | Both passed the full synthetic scan, duplicate review, dry run, six moves, history, cancel and undo workflow. All 13 original paths and hashes returned. |
 | Signing and dependencies | Unsigned. Production audit found zero advisories. The full development and packaging lockfile had 11 findings, including five high. |
 | Privacy | Inspected the package manifest, resource inventory and synthetic screenshot. A pattern scan of tracked source and evidence text returned zero hits for the checked credential and private path patterns. |
-| Public links | Publication, GitHub destination and MIT licensing decision are pending. |
+| Public links | The owner published [v0.1.0](https://github.com/Prajapati-Shivam/filepilot/releases/tag/v0.1.0) in the [public FilePilot repository](https://github.com/Prajapati-Shivam/filepilot). The remote tag resolves to `5f0aafc`. The MIT licensing decision remains open. |
+| Published assets | GitHub lists the 158,819,113-byte ZIP and its checksum file. GitHub's recorded ZIP digest and the downloaded checksum file match the local SHA-256. A fresh download of the entire ZIP stalled, and a ranged retry hit HTTP 429. No independent hash of a full remote download was obtained. |
 
 I chose the verified ZIP as the release candidate after the wrapper failed to start. The [release report](../docs/07-release.md) lists the checksum and local location. The [validation log](logs/07-release.txt) includes observed output. The [packaged screenshot](screenshots/07-packaged-preview.png) shows only synthetic files. Codex interface captures were unavailable. Playwright supplied trusted dialog responses in the fixture. Manual Windows reputation prompts, real power loss, other systems and non-NTFS configurations remain untested.
 

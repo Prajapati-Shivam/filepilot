@@ -56,3 +56,13 @@ Separate packaged resources: app.asar, elevate.exe and native/FilePilot.Windows.
 Tracked text files matching checked credential/path patterns: 0
 Packaged files with test, fixture, evidence, journal or settings names: 0
 Remote count: 0
+
+Public release verification after owner publication
+Repository: https://github.com/Prajapati-Shivam/filepilot
+Release: https://github.com/Prajapati-Shivam/filepilot/releases/tag/v0.1.0
+GitHub release API: published 2026-12-22T16:51:04Z, draft=false, prerelease=false
+Remote tag target: 5f0aafccce966e607f583763a69c08687d4a3acb
+GitHub ZIP size: 158819113 bytes
+GitHub ZIP asset digest: sha256:0277a83425630afe4f8f954825809d30bc8687ac02e23b278a1861d2a7704fb8
+Downloaded checksum file: 0277a83425630afe4f8f954825809d30bc8687ac02e23b278a1861d2a7704fb8  FilePilot-0.1.0-win-x64.zip
+Full remote re-download: stalled at 10485760 bytes. Ranged retry received HTTP 429. No independent hash of a completed remote download.
