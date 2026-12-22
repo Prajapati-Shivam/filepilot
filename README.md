@@ -2,6 +2,14 @@
 
 FilePilot helps sort a local Windows Downloads folder while keeping each move under your control. Scan one folder, review a plan and explicitly confirm the files you want to move. Duplicate groups are advisory.
 
+## Windows portable release candidate
+
+The v0.1.0 candidate was tested on Windows 11 x64 build 22631 with local NTFS. Verify the ZIP's SHA-256 against the release report, extract it to a local folder and open `FilePilot.exe` inside. Keep the extracted files together. Windows may display a reputation prompt for this unsigned build. Use a trusted source and follow your organization's app policy. See the [release report](docs/07-release.md).
+
+**Try the demo.** Create a synthetic folder, scan it and look for one four-byte duplicate pair. Build a preview, leave the case-variant collision untouched and deselect the synthetic installer. Confirm six moves, then open History and preview and confirm undo. See the [packaged preview](evidence/screenshots/07-packaged-preview.png).
+
+React renders the interface. The isolated preload exposes a small IPC API, and Electron's main process owns confirmation, local settings and the journal. A Windows helper validates filesystem handles and performs exclusive moves and undo. See the [architecture](docs/02-architecture.md).
+
 ## Run from source
 
 Use Windows x64 with Node.js 24 and the Windows .NET Framework 4.x compiler. In PowerShell:
@@ -33,7 +41,7 @@ The demo requires the user's local Windows Temp directory or a verified child of
 
 If saved settings are invalid or unreadable, personal folders stay paused until valid preferences are restored and FilePilot restarts. Keep the original settings for recovery. If history is incomplete, preserve `history.jsonl` and `history.jsonl.checkpoint` together. FilePilot pauses moves and undo when it cannot verify the journal. Manually replacing just one file can break continuity. Avoid opening updated history in older versions.
 
-The [Stage 6 review](docs/06-code-review.md) records the remaining limits. Windows packaging and scheduled reports belong to later stages.
+The [Stage 6 review](docs/06-code-review.md) records the remaining limits. Scheduled reports remain outside this release. The [release checklist](docs/07-release-checklist.md) records publication and licensing decisions.
 
 ## Checks
 

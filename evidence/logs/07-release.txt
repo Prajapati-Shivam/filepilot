@@ -1,0 +1,58 @@
+Stage 7 local release verification | Windows 11 x64 22631 | clean checkout c1f78e3
+Selected observations and sanitized terminal output.
+
+npm ci installed the lockfile in a new local clone. The package command compiled the native helper, built the application and produced a Windows x64 Electron 45.8.2 package and NSIS portable wrapper with electron-builder 26.18.0.
+Standalone wrapper size: 110562926 bytes
+Standalone wrapper SHA-256: ba9139974381733506c741303318d3cc4f972743a88c7eabea79a69540e0c219
+Authenticode: NotSigned
+
+> npm.cmd run lint
+Passed
+> npm.cmd run typecheck
+Passed
+> npm.cmd test
+47 passed, 2 timed out, 1 skipped while other checks ran concurrently. Exit 1.
+> npm.cmd test -- --maxWorkers=1 --testTimeout=30000
+ Test Files  5 passed (5)
+      Tests  49 passed | 1 skipped (50)
+   Duration  81.94s (transform 847ms, setup 0ms, import 2.44s, tests 74.66s, environment 2ms)
+Exit 0. The file symlink case was skipped because the test account lacked permission.
+> node scripts/probe.mjs
+PASS: case-insensitive collision preserved both files
+PASS: exclusive move preserved the source digest
+PASS: exclusive undo restored the original digest and path
+Exit 0
+
+> node scripts/smoke.mjs release/FilePilot-0.1.0-win-x64-portable.exe
+Timeout 45000ms exceeded. Exit 1.
+Separate wrapper launch: exit code 9. Isolated local app state was absent.
+The diagnostic rebuild using `portable.useZip: true` built successfully. Its launch also returned code 9 with no isolated local app state.
+
+> node scripts/smoke.mjs release/win-unpacked/FilePilot.exe
+Passed including restart undo.
+> Compress-Archive -Path 'release/win-unpacked/*' -DestinationPath 'FilePilot-0.1.0-win-x64.zip'
+158819113 bytes. Exit 0.
+0277a83425630afe4f8f954825809d30bc8687ac02e23b278a1861d2a7704fb8  FilePilot-0.1.0-win-x64.zip
+> tar.exe -xf FilePilot-0.1.0-win-x64.zip -C release/zip-smoke
+> node scripts/smoke.mjs release/zip-smoke/FilePilot.exe
+PASS: Electron shell loaded with isolated preload and rejected malformed review
+PASS: synthetic inventory 13 files, nine inventoried, 43 bytes, one exact duplicate pair
+PASS: dry run left fixture unchanged; skipped collision; six selected
+PASS: six approved moves preserved all 13 file hashes and collision content
+PASS: canceling undo cleared the plan and preserved all moved paths and digests
+PASS: restart loaded history and undo restored all original file paths and hashes
+PASS: packaged runtime and isolated local application history
+Exit 0
+PASS: 74 packaged file paths and hashes match ZIP extraction
+Extracted FilePilot.exe Authenticode: NotSigned
+
+> npm.cmd audit --omit=dev --ignore-scripts --audit-level=high
+found 0 vulnerabilities. Exit 0.
+> npm.cmd audit --package-lock-only --ignore-scripts --audit-level=high
+11 vulnerabilities (1 low, 5 moderate, 5 high). Exit 1.
+
+app.asar inventory: package.json, dist/main.cjs, dist/preload.cjs, dist/renderer/index.html and two renderer assets.
+Separate packaged resources: app.asar, elevate.exe and native/FilePilot.Windows.exe.
+Tracked text files matching checked credential/path patterns: 0
+Packaged files with test, fixture, evidence, journal or settings names: 0
+Remote count: 0
